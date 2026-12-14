@@ -175,52 +175,72 @@ Today is ${today()}.
 Travel limit: at most ${S.minutes} minutes ${MODE_LONG[S.mode]} from that location.
 Time window for events: ${whenTxt()}.
 
-Give 30 real, specific suggestions that you are confident actually exist near there. Mix:
+Give 24 real, specific suggestions that you are confident actually exist near there. Mix:
 - places to go (parks, playgrounds, trails, beaches, museums, libraries, zoos, aquariums, bowling, mini golf, trampoline parks, cinemas, etc.)
 - events: regular events (weekly farmers markets, library storytimes, free museum days) and seasonal or limited-time ones that normally happen in this time window (holiday light shows, festivals, ice rinks, traveling exhibits).
-Cover every age group (toddlers, kids, teens, adults, seniors) and every budget, with at least 8 free options. Include 3 or 4 adult nightlife options (breweries, comedy clubs, live music bars).
+Cover every age group (toddlers, kids, teens, adults, seniors) and every budget, with at least 7 free options. Include 3 adult nightlife options (breweries, comedy clubs, live music bars).
 Never invent places, events or web addresses. If you're unsure an event happens this year, leave it out or say "usually" in "when".
 
-Answer with only JSON, no other text, in this exact shape:
-{"area":"name of the town/area you understood, with state/country","currency":"3-letter code","items":[
- {"name":"...","group":"out|cul|fun|ev|night","kind":"short type, e.g. Park, Museum, Farmers market","event":true|false,
-  "when":"for events: when it runs, e.g. Saturdays 8am–1pm or Late Nov to early Jan; for places: usual hours or empty",
-  "today":true if it is open or happening today (${today()}), else false,
-  "limited":true only for things around for a limited time (seasonal, festival, pop-up, traveling exhibit), else false,
-  "minutes":estimated one-way ${MODE_LONG[S.mode]} minutes from the location (integer),
-  "tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, local currency),
-  "price":"short price text, e.g. Free, About $12 adults / $8 kids",
-  "minAge":youngest suitable age (21 or 18 for bars as local law says), "maxAge":oldest suitable age (use 120 if no limit),
-  "why":"one short, specific sentence on why it's fun",
-  "address":"street address or neighborhood and town",
-  "url":"official https website if you are sure of it, else empty"}
-]}`;
+FORMAT. Reply with JSON Lines only: one complete JSON object per line, no other text, no code fences, no list brackets.
+Line 1: {"area":"the town/area you understood, with state/country"}
+Then one line per suggestion, with these keys (keep text short):
+{"name":"...","group":"out|cul|fun|ev|night","kind":"e.g. Park, Museum, Farmers market","event":true or false,"when":"for events when it runs, e.g. Saturdays 8am-1pm or Late Nov to early Jan; for places usual hours or empty","today":true if open or happening today (${today()}),"limited":true only for seasonal, festival, pop-up or traveling-exhibit things,"minutes":one-way ${MODE_LONG[S.mode]} minutes from the location as an integer,"tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, local currency),"price":"e.g. Free or About $12 adults","minAge":youngest suitable age (21 or 18 for bars as local law says),"maxAge":oldest suitable age or 120,"why":"one short sentence on why it's fun","address":"street or neighborhood and town","url":"official https website if sure, else empty"}`;
 }
 
+let sampleP=null;
+function getSample(){
+ if(!sampleP)sampleP=(typeof claude!=="undefined"&&claude.use)?Promise.race([claude.use("sample"),new Promise(r=>setTimeout(()=>r(null),60000))]).catch(()=>null):Promise.resolve(null);
+ return sampleP;
+}
+getSample();
+// read every complete {...} object out of Claude's text, even if the answer is cut off or wrapped in extra words
+function objects(text){
+ const found=[];let depth=0,start=-1,inStr=false,escp=false;
+ for(let k=0;k<text.length;k++){
+  const ch=text[k];
+  if(inStr){if(escp)escp=false;else if(ch==="\\")escp=true;else if(ch==='"')inStr=false;continue}
+  if(ch==='"'){inStr=true;continue}
+  if(ch==="{"){if(depth===0)start=k;depth++}
+  else if(ch==="}"&&depth>0){depth--;if(depth===0){try{found.push(JSON.parse(text.slice(start,k+1)))}catch{}}}
+ }
+ return found;
+}
+function toItem(i,n){
+ return {n,name:String(i.name),group:GROUPS.some(g=>g.id===i.group)?i.group:"fun",kind:String(i.kind||""),event:!!i.event,when:String(i.when||""),today:i.today===true,limited:i.limited===true,
+  minutes:Math.max(1,Math.round(+i.minutes||0)),tier:Math.min(4,Math.max(0,Math.round(+i.tier||0))),price:String(i.price||""),minAge:+i.minAge||0,maxAge:+i.maxAge||120,
+  why:String(i.why||""),address:String(i.address||""),url:safeUrl(String(i.url||""))};
+}
+function readAnswer(text){
+ const objs=objects(text);
+ const nested=objs.flatMap(o=>Array.isArray(o.items)?o.items:[]); // in case Claude answers with one big object
+ const area=(objs.find(o=>o.area)||{}).area;
+ const items=[...objs,...nested].filter(o=>o&&typeof o.name==="string"&&o.name.trim()).map(toItem);
+ return {area:String(area||S.zip),items};
+}
 let busy=false;
 $("search").addEventListener("submit",async e=>{
  e.preventDefault();if(busy)return;
  S.zip=$("zip").value.trim();S.mode=$("mode").value;S.minutes=+$("minutes").value;
  ["zip","mode","minutes"].forEach(k=>store.set(k,S[k]));
  if(!S.zip)return;
- const sample=await claude.use("sample");
- if(!sample)return err("This page can't ask Claude right now. Open it on claude.ai while signed in, then try again.");
- busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("title").textContent="Looking around…";
- const t0=Date.now();const tick=setInterval(()=>{$("loadTxt").textContent=`Claude is picking spots near ${S.zip}… ${Math.round((Date.now()-t0)/1000)} s`},500);
+ busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("title").textContent="Looking around…";$("loadTxt").textContent="Getting ready…";
+ const prev=S.res,t0=Date.now();let got=0;
+ const tick=setInterval(()=>{if(!got)$("loadTxt").textContent=`Claude is picking spots near ${S.zip}… ${Math.round((Date.now()-t0)/1000)} s`},500);
+ const live=text=>{const r=readAnswer(text);if(r.items.length>got){got=r.items.length;S.res={...r,when:S.when,mode:S.mode,minutes:S.minutes,at:Date.now(),zip:S.zip,partial:true};$("barFill").style.width=Math.min(100,got/24*100)+"%";$("loadTxt").textContent=`Found ${got} of about 24 ideas…`;render()}};
+ let fail="";
  try{
-  const out=await sample(prompt(),{modelTier:"default",onText:({text})=>{const n=(text.match(/"name"\s*:/g)||[]).length;$("barFill").style.width=Math.min(100,n/30*100)+"%";$("loadTxt").textContent=`Found ${n} of about 30 ideas…`}});
-  const txt=out.text.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}");
-  const j=JSON.parse(txt);
-  const items=(Array.isArray(j.items)?j.items:[]).filter(i=>i&&i.name).map((i,n)=>({
-   n,name:String(i.name),group:GROUPS.some(g=>g.id===i.group)?i.group:"fun",kind:String(i.kind||""),event:!!i.event,when:String(i.when||""),today:!!i.today,limited:!!i.limited,
-   minutes:Math.max(1,Math.round(+i.minutes||0)),tier:Math.min(4,Math.max(0,Math.round(+i.tier||0))),price:String(i.price||""),minAge:+i.minAge||0,maxAge:+i.maxAge||120,
-   why:String(i.why||""),address:String(i.address||""),url:safeUrl(String(i.url||""))}));
-  S.res={area:String(j.area||S.zip),items,when:S.when,mode:S.mode,minutes:S.minutes,at:Date.now(),zip:S.zip};
-  store.set("res",S.res);
-  if(!items.length)err("Claude didn't find suggestions for that. Try adding the country, e.g. “90210, USA”, or a town name.");
+  const sample=await getSample();
+  if(!sample)throw {code:"unavailable"};
+  const out=await sample(prompt(),{modelTier:"default",onText:({text})=>live(text)});
+  const r=readAnswer(out.text||"");
+  if(r.items.length){S.res={...r,when:S.when,mode:S.mode,minutes:S.minutes,at:Date.now(),zip:S.zip};store.set("res",S.res)}
+  else{S.res=prev;fail="Claude didn't send back any suggestions for that. Try again, or add the city name, e.g. “91405 Van Nuys, CA”."}
  }catch(x){
-  err(x&&x.code==="rate_limited"?"Too many searches in a row. Wait a minute and try again.":x&&x.code==="not_granted"?"This page needs your OK to ask Claude. Press Find things to do again and allow it.":"Something went wrong getting suggestions. Please try again.");
- }finally{clearInterval(tick);busy=false;$("go").disabled=false;$("loading").hidden=true;$("barFill").style.width="0";render()}
+  const code=x&&x.code;
+  if(got){S.res.partial=false;store.set("res",S.res);fail="Claude stopped early, so some ideas may be missing. Press Find things to do again for more."}
+  else{S.res=prev;
+   fail=code==="rate_limited"?"Too many searches in a row. Wait a minute and try again.":code==="not_granted"?"This page needs your OK to use Claude. Press Find things to do again and choose Allow.":code==="unavailable"?"This page can't reach Claude here. Open it on claude.ai (or in the Claude app) while signed in, then try again.":"Something went wrong getting suggestions"+(x&&x.message?` (${String(x.message).slice(0,120)})`:"")+". Please try again.";}
+ }finally{clearInterval(tick);busy=false;$("go").disabled=false;$("loading").hidden=true;$("barFill").style.width="0";render();if(!S.res)$("title").textContent="Where to?";if(fail)err(fail)}
 });
 
 function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
