@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Out &amp; About</title>
+<meta name="description" content="Type a zip or postal code anywhere in the world and find things to do nearby, filtered by travel time, age and price.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fffdf7,#14161c);--card:light-dark(#fff,#1d2029);--ink:light-dark(#1b1b1f,#f2f1ec);--soft:light-dark(#5d5d66,#a9abb5);
+ --line:light-dark(#e7e3d8,#2e323d);--sun:#ffd23f;--sunInk:#1b1b1f;--coral:#ff5a36;--sky:light-dark(#2f6fe0,#7aa7ff);
+ --g-out:#2e9e5b;--g-cul:#7b4ddb;--g-fun:#ff8a1f;--g-night:#d6336c;--g-ev:#2f6fe0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+a{color:var(--sky)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+
+header{background:var(--sun);color:var(--sunInk);padding:28px 0 22px}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{margin:6px 0 18px;font-size:17px;max-width:60ch}
+form.search{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:end}
+.field label,.lbl{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.search input,.search select{width:100%;height:48px;border:2px solid var(--sunInk);border-radius:12px;padding:0 12px;background:#fff;color:#1b1b1f;font-size:16px}
+.go{height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--sunInk);color:#fff;font-weight:700;cursor:pointer}
+.go:hover{background:#000}
+.travel{display:flex;gap:8px;align-items:center}
+.travel select{flex:0 0 46%}
+.mins{display:flex;align-items:center;gap:8px;flex:1}
+.mins input{flex:1;accent-color:var(--sunInk);height:48px;border:0;padding:0;background:none}
+.mins output{font-weight:700;white-space:nowrap;min-width:4.2em}
+.sub{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:14px;align-items:center}
+.linkbtn{background:none;border:0;padding:6px 0;text-decoration:underline;cursor:pointer;color:inherit;font-weight:700;min-height:44px}
+
+main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;padding-top:22px;padding-bottom:40px}
+aside section{margin-bottom:20px}
+aside h2{font-size:20px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 13px;min-height:40px;cursor:pointer;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.age{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.age input{width:80px;height:40px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
+.hint{font-size:13px;color:var(--soft);margin-top:6px}
+details.key{border:2px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+details.key summary{cursor:pointer;font-weight:700}
+details.key input{width:100%;height:40px;border:2px solid var(--line);border-radius:10px;padding:0 10px;margin:8px 0 4px;background:var(--card);font-size:16px}
+
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:12px}
+.status h2{font-size:clamp(24px,3.4vw,32px)}
+.status .meta{color:var(--soft);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools select,.tools input{height:40px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
+#map{height:340px;border-radius:16px;border:2px solid var(--line);margin-bottom:16px;z-index:0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.card:hover,.card.on{border-color:var(--ink)}
+.card h3{font-size:19px;overflow-wrap:anywhere}
+.kind{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--soft)}
+.facts{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.pill{background:light-dark(#f3efe3,#272b36);border-radius:8px;padding:3px 8px;font-weight:700}
+.pill.free{background:#d8f5e3;color:#145c34}
+.when{font-size:14px;font-weight:700;color:var(--coral)}
+.acts{display:flex;gap:14px;flex-wrap:wrap;margin-top:auto;padding-top:4px;font-size:14px;font-weight:700}
+.acts a{display:inline-flex;align-items:center;min-height:36px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center;color:var(--soft)}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 14px}
+.bar i{display:block;height:100%;width:30%;background:var(--coral);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.err{background:#ffe3dc;color:#7a1d08;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+.more{display:block;margin:16px auto 0;height:44px;padding:0 20px;border-radius:12px;border:2px solid var(--ink);background:none;font-weight:700;cursor:pointer}
+.more[hidden],[hidden]{display:none}
+footer{border-top:2px solid var(--line);padding:18px 0 30px;font-size:13px;color:var(--soft)}
+.leaflet-container{font:inherit}
+
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 20px}}
+@media(max-width:760px){form.search{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.field.trav,.go{grid-column:1/-1}#map{height:260px}}
+@media(prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Out &amp; About</h1>
+  <p>Type in a zip or postal code and see fun things to do nearby, for any age and any budget, anywhere in the world.</p>
+  <form class="search" id="search">
+   <div class="field"><label for="zip">Zip / postal code or town</label><input id="zip" placeholder="e.g. 90210" autocomplete="postal-code" required></div>
+   <div class="field"><label for="country">Country</label><select id="country"></select></div>
+   <div class="field trav"><span class="lbl">How far will you travel?</span>
+    <div class="travel">
+     <select id="mode" aria-label="Travel mode"><option value="drive">Driving</option><option value="transit">Bus / train</option><option value="bike">Biking</option><option value="walk">Walking</option></select>
+     <div class="mins"><input type="range" id="minutes" min="5" max="90" step="5" value="30" aria-label="Minutes of travel"><output id="minsOut">30 min</output></div>
+    </div>
+   </div>
+   <button class="go" type="submit">Find things to do</button>
+  </form>
+  <div class="sub"><button class="linkbtn" type="button" id="locate">Use my current location</button><span id="where"></span></div>
+ </div>
+</header>
+
+<main class="wrap">
+ <aside>
+  <section>
+   <h2>Who's going?</h2>
+   <div class="chips" id="ages"></div>
+   <div class="age"><label for="exactAge">Or a specific age:</label><input id="exactAge" type="number" min="0" max="110" inputmode="numeric" placeholder="Age"></div>
+  </section>
+  <section>
+   <h2>Price</h2>
+   <div class="chips" id="prices"></div>
+   <p class="hint">Places show a typical price. Live events show real ticket prices.</p>
+  </section>
+  <section>
+   <h2>Kinds of fun</h2>
+   <div class="chips" id="groups"></div>
+  </section>
+  <section>
+   <h2>When (for events)</h2>
+   <div class="chips" id="whens"></div>
+  </section>
+  <section>
+   <details class="key" id="keyBox">
+    <summary>Turn on live events (concerts, shows, sports)</summary>
+    <p class="hint">Get a free key at <a href="https://developer.ticketmaster.com/" target="_blank" rel="noopener">developer.ticketmaster.com</a> (sign up, then copy the "Consumer Key"). Paste it here. It stays only in this browser.</p>
+    <input id="tmKey" placeholder="Ticketmaster API key" autocomplete="off" spellcheck="false">
+    <span class="hint" id="keyState"></span>
+   </details>
+  </section>
+ </aside>
+
+ <div>
+  <div class="status">
+   <div><h2 id="title">Where to?</h2><div class="meta" id="meta">Enter a zip code above to get started.</div></div>
+   <div class="tools">
+    <input id="q" type="search" placeholder="Filter by name" aria-label="Filter by name">
+    <select id="sort" aria-label="Sort"><option value="near">Closest first</option><option value="cheap">Cheapest first</option><option value="soon">Soonest events</option><option value="az">A to Z</option></select>
+   </div>
+  </div>
+  <div id="loading" hidden><div class="bar"><i></i></div></div>
+  <div id="errors"></div>
+  <div id="map"></div>
+  <div class="list" id="list"></div>
+  <button class="more" id="more" hidden>Show more</button>
+ </div>
+</main>
+
+<footer><div class="wrap">Places come from © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Events come from Ticketmaster when you add a key. Travel times are estimates based on straight-line distance, so check the directions link before you go. Prices for places are typical ranges, not quotes.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---------- data ----------
+const COUNTRIES=[["us","United States"],["ca","Canada"],["gb","United Kingdom"],["ie","Ireland"],["au","Australia"],["nz","New Zealand"],["de","Germany"],["fr","France"],["es","Spain"],["it","Italy"],["nl","Netherlands"],["be","Belgium"],["ch","Switzerland"],["at","Austria"],["se","Sweden"],["no","Norway"],["dk","Denmark"],["fi","Finland"],["pl","Poland"],["pt","Portugal"],["cz","Czechia"],["gr","Greece"],["am","Armenia"],["ru","Russia"],["ua","Ukraine"],["tr","Türkiye"],["il","Israel"],["ae","United Arab Emirates"],["in","India"],["jp","Japan"],["kr","South Korea"],["cn","China"],["sg","Singapore"],["ph","Philippines"],["th","Thailand"],["id","Indonesia"],["my","Malaysia"],["mx","Mexico"],["br","Brazil"],["ar","Argentina"],["cl","Chile"],["co","Colombia"],["za","South Africa"],["ng","Nigeria"],["ke","Kenya"],["eg","Egypt"]];
+const SPEED={drive:55,transit:22,bike:15,walk:4.8}; // km/h on real roads
+const DETOUR=1.3; // roads are ~30% longer than a straight line
+const MODE_WORD={drive:"drive",transit:"by transit",bike:"bike ride",walk:"walk"};
+const GMAPS_MODE={drive:"driving",transit:"transit",bike:"bicycling",walk:"walking"};
+const GROUPS=[
+ {id:"out",label:"Outdoors",color:"var(--g-out)",hex:"#2e9e5b"},
+ {id:"cul",label:"Museums & culture",color:"var(--g-cul)",hex:"#7b4ddb"},
+ {id:"fun",label:"Games & activities",color:"var(--g-fun)",hex:"#ff8a1f"},
+ {id:"night",label:"Nightlife (adults)",color:"var(--g-night)",hex:"#d6336c"},
+ {id:"ev",label:"Live events",color:"var(--g-ev)",hex:"#2f6fe0"}];
+const A="ADULT"; // replaced by 18 or 21 depending on country
+// [label, group, OSM filter, min age, max age, typical price tier 0..4]
+const KINDS=[
+ ["Park","out",'["leisure"="park"]',0,120,0],
+ ["Playground","out",'["leisure"="playground"]',1,12,0],
+ ["Nature reserve","out",'["leisure"="nature_reserve"]',0,120,0],
+ ["Garden","out",'["leisure"="garden"]["access"!="private"]',0,120,0],
+ ["Beach","out",'["natural"="beach"]',0,120,0],
+ ["Viewpoint","out",'["tourism"="viewpoint"]',0,120,0],
+ ["Dog park","out",'["leisure"="dog_park"]',0,120,0],
+ ["Picnic spot","out",'["tourism"="picnic_site"]',0,120,0],
+ ["Museum","cul",'["tourism"="museum"]',4,120,2],
+ ["Art gallery","cul",'["tourism"="gallery"]',8,120,1],
+ ["Library","cul",'["amenity"="library"]',0,120,0],
+ ["Arts centre","cul",'["amenity"="arts_centre"]',6,120,2],
+ ["Theatre","cul",'["amenity"="theatre"]',8,120,3],
+ ["Planetarium","cul",'["amenity"="planetarium"]',5,120,2],
+ ["Historic site","cul",'["historic"~"^(castle|monument|fort|ruins)$"]',6,120,1],
+ ["Farm visit","fun",'["tourism"="attraction"]["attraction"="animal"]',0,120,1],
+ ["Attraction","cul",'["tourism"="attraction"]',0,120,1],
+ ["Cinema","fun",'["amenity"="cinema"]',4,120,2],
+ ["Zoo","fun",'["tourism"="zoo"]',0,120,3],
+ ["Aquarium","fun",'["tourism"="aquarium"]',0,120,3],
+ ["Theme park","fun",'["tourism"="theme_park"]',3,120,4],
+ ["Water park","fun",'["leisure"="water_park"]',3,120,3],
+ ["Bowling","fun",'["leisure"="bowling_alley"]',5,120,2],
+ ["Mini golf","fun",'["leisure"="miniature_golf"]',4,120,2],
+ ["Trampoline park","fun",'["leisure"="trampoline_park"]',3,17,2],
+ ["Indoor play","fun",'["leisure"="indoor_play"]',1,10,2],
+ ["Escape room","fun",'["leisure"="escape_game"]',12,120,3],
+ ["Ice rink","fun",'["leisure"="ice_rink"]',4,120,2],
+ ["Climbing gym","fun",'["sport"="climbing"]["leisure"~"^(sports_centre|fitness_centre)$"]',6,120,3],
+ ["Swimming","fun",'["leisure"~"^(sports_centre|swimming_pool)$"]["sport"="swimming"]["access"!="private"]',3,120,1],
+ ["Arcade","fun",'["leisure"="amusement_arcade"]',8,120,2],
+ ["Horse riding","fun",'["leisure"="horse_riding"]',6,120,3],
+ ["Pub / bar","night",'["amenity"~"^(pub|bar)$"]',A,120,2],
+ ["Nightclub","night",'["amenity"="nightclub"]',A,120,3],
+ ["Brewery / winery","night",'["craft"~"^(brewery|winery)$"]',A,120,2],
+ ["Wine tasting","night",'["tourism"="wine_cellar"]',A,120,2],
+ ["Casino","night",'["amenity"="casino"]',A,120,3]
+].map(([label,group,filter,min,max,price])=>({label,group,filter,min,max,price}));
+const AGES=[{id:"all",label:"Everyone",r:[0,120]},{id:"tod",label:"Little kids 0–5",r:[0,5]},{id:"kid",label:"Kids 6–12",r:[6,12]},{id:"teen",label:"Teens 13–17",r:[13,17]},{id:"adult",label:"Adults",r:[18,64]},{id:"senior",label:"Seniors",r:[65,120]}];
+const PRICES=[{id:0,label:"Free"},{id:1,label:"$"},{id:2,label:"$$"},{id:3,label:"$$$"},{id:4,label:"Any price"}];
+const PRICE_CAP=[0,15,40,100,Infinity]; // event ticket price limits, in local currency
+const WHENS=[{id:"today",label:"Today"},{id:"weekend",label:"This weekend"},{id:"week",label:"Next 7 days"},{id:"month",label:"Next 30 days"}];
+
+// ---------- state ----------
+const store={get(k,d){try{const v=localStorage.getItem("oa:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa:"+k,JSON.stringify(v))}catch{}}};
+const S={age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),groups:store.get("groups",["out","cul","fun","ev"]),when:store.get("when","week"),
+ key:store.get("key",""),mode:store.get("mode","drive"),minutes:store.get("minutes",30),zip:store.get("zip",""),country:store.get("country",guessCountry()),
+ origin:null,items:[],shown:24,sel:null};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function guessCountry(){
+ const loc=(navigator.languages||[navigator.language||""]).find(l=>l.includes("-"))||"";
+ const c=loc.split("-").pop().toLowerCase();
+ return COUNTRIES.some(x=>x[0]===c)?c:"us";
+}
+const adultAge=()=>S.country==="us"?21:18;
+const minAge=k=>k.min===A?adultAge():k.min;
+
+// ---------- controls ----------
+$("country").innerHTML=COUNTRIES.map(([c,n])=>`<option value="${c}">${esc(n)}</option>`).join("")+`<option value="">Other / anywhere</option>`;
+$("country").value=S.country;$("zip").value=S.zip;$("mode").value=S.mode;$("minutes").value=S.minutes;$("tmKey").value=S.key;$("exactAge").value=S.exact;
+const showMins=()=>{$("minsOut").textContent=$("minutes").value+" min"};showMins();
+$("minutes").addEventListener("input",showMins);
+
+function chips(el,opts,isOn,onClick,dots){
+ const draw=()=>{$(el).innerHTML=opts.map(o=>`<button type="button" class="chip" data-id="${o.id}" aria-pressed="${isOn(o.id)}">${dots?`<span class="dot" style="background:${o.color}"></span>`:""}${esc(o.label)}</button>`).join("")};
+ $(el).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const o=opts.find(x=>String(x.id)===b.dataset.id);onClick(o.id);draw();render()});
+ draw();return draw;
+}
+chips("ages",AGES,id=>S.age===id&&!S.exact,id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","")});
+const drawAges=()=>{for(const b of $("ages").children)b.setAttribute("aria-pressed",String(S.age===b.dataset.id&&!S.exact))};
+chips("prices",PRICES,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
+chips("groups",GROUPS,id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups);if(id==="ev"&&S.groups.includes("ev")&&!S.key)$("keyBox").open=true},true);
+chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.origin)search()});
+$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);drawAges();render()});
+$("q").addEventListener("input",()=>{S.shown=24;render()});
+$("sort").addEventListener("change",render);
+$("more").addEventListener("click",()=>{S.shown+=24;render()});
+const keyState=()=>{$("keyState").textContent=S.key?"Key saved. Live events are on.":"No key yet. Places still work without one."};keyState();
+$("tmKey").addEventListener("change",()=>{S.key=$("tmKey").value.trim();store.set("key",S.key);keyState();if(S.key&&!S.groups.includes("ev")){S.groups.push("ev");store.set("groups",S.groups)}if(S.origin)search()});
+
+$("search").addEventListener("submit",async e=>{
+ e.preventDefault();
+ S.zip=$("zip").value.trim();S.country=$("country").value;S.mode=$("mode").value;S.minutes=+$("minutes").value;
+ ["zip","country","mode","minutes"].forEach(k=>store.set(k,S[k]));
+ if(!S.zip)return;
+ busy(true);clearErr();
+ try{
+  const o=await geocode(S.zip,S.country);
+  if(!o){busy(false);return err(`We couldn't find "${S.zip}". Check the code and the country, or try a town name.`)}
+  S.origin=o;await search();
+ }catch(x){busy(false);err("Couldn't look up that location right now. Check your internet connection and try again.")}
+});
+$("locate").addEventListener("click",()=>{
+ if(!navigator.geolocation)return err("Your browser can't share its location. Type a zip code instead.");
+ busy(true);clearErr();
+ navigator.geolocation.getCurrentPosition(p=>{S.mode=$("mode").value;S.minutes=+$("minutes").value;S.origin={lat:p.coords.latitude,lon:p.coords.longitude,name:"your current location"};search()},
+  ()=>{busy(false);err("Location was blocked. Type a zip code instead.")},{timeout:15000});
+});
+["mode","minutes"].forEach(id=>$(id).addEventListener("change",()=>{S.mode=$("mode").value;S.minutes=+$("minutes").value;store.set("mode",S.mode);store.set("minutes",S.minutes);if(S.origin)search()}));
+
+// ---------- helpers ----------
+function busy(on){$("loading").hidden=!on;if(on){$("title").textContent="Looking around…";$("meta").textContent=""}}
+function err(m){const d=document.createElement("div");d.className="err";d.textContent=m;$("errors").append(d)}
+function clearErr(){$("errors").innerHTML=""}
+function km(a,b){const R=6371,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const reachKm=()=>S.minutes/60*SPEED[S.mode]/DETOUR;
+const travelMin=d=>Math.max(1,Math.round(d*DETOUR/SPEED[S.mode]*60));
+async function getJSON(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error(r.status);return r.json()}
+
+async function geocode(text,cc){
+ const base="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1"+(cc?"&countrycodes="+cc:"");
+ let res=await getJSON(base+"&postalcode="+encodeURIComponent(text));
+ if(!res.length)res=await getJSON(base+"&q="+encodeURIComponent(text));
+ if(!res.length)return null;
+ const r=res[0],a=r.address||{};
+ const place=a.city||a.town||a.village||a.suburb||a.county||a.state||"";
+ return {lat:+r.lat,lon:+r.lon,name:[text,place].filter(Boolean).join(", "),cc:a.country_code||cc};
+}
+
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"];
+async function places(o,radiusKm){
+ const R=Math.round(Math.min(radiusKm,40)*1000);
+ const q=`[out:json][timeout:45];(${KINDS.map(k=>`nwr${k.filter}["name"](around:${R},${o.lat},${o.lon});`).join("")});out center tags 1500;`;
+ let last;
+ for(const url of OVERPASS){
+  try{const j=await getJSON(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});return j.elements||[]}catch(x){last=x}
+ }
+ throw last;
+}
+function matchKind(t){
+ for(const k of KINDS){
+  const parts=[...k.filter.matchAll(/\["([^"]+)"(=|~|!=)"([^"]+)"\]/g)];
+  if(parts.every(([,key,op,val])=>{const v=t[key];if(op==="=")return v===val;if(op==="!=")return v!==val;return v!=null&&new RegExp(val).test(v)}))return k;
+ }
+ return null;
+}
+function placeItem(e){
+ const t=e.tags||{},k=matchKind(t);if(!k)return null;
+ const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)return null;
+ let price=k.price;
+ if(t.fee==="no"||t.fee==="free")price=0;else if(t.fee==="yes"&&price===0)price=1;
+ const site=t.website||t["contact:website"]||t.url||"";
+ return {id:e.type+e.id,type:"place",name:t.name,kind:k.label,group:k.group,min:minAge(k),max:k.max,price,priceTxt:price===0?"Free":"$".repeat(price),typical:!(t.fee==="no"||t.fee==="free"),
+  lat,lon,site:/^https?:\/\//i.test(site)?site:(site?"https://"+site:""),osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,hours:t.opening_hours||""};
+}
+
+function range(){
+ const now=new Date(),s=new Date(now),e=new Date(now);
+ if(S.when==="today"){e.setHours(23,59,59)}
+ else if(S.when==="weekend"){const d=now.getDay();if(d!==6&&d!==0){s.setDate(now.getDate()+6-d);s.setHours(0,0,0)}e.setTime(s.getTime());if(s.getDay()===6)e.setDate(s.getDate()+1);e.setHours(23,59,59)}
+ else e.setDate(now.getDate()+(S.when==="week"?7:30));
+ const f=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
+ return [f(s),f(e)];
+}
+async function events(o,radiusKm){
+ const [a,b]=range();
+ const url=`https://app.ticketmaster.com/discovery/v2/events.json?apikey=${encodeURIComponent(S.key)}&latlong=${o.lat.toFixed(4)},${o.lon.toFixed(4)}&radius=${Math.max(1,Math.round(radiusKm))}&unit=km&size=150&sort=date,asc&startDateTime=${a}&endDateTime=${b}`;
+ const j=await getJSON(url);
+ return (j._embedded?.events||[]).map(ev=>{
+  const v=ev._embedded?.venues?.[0],loc=v?.location;if(!loc)return null;
+  const c=ev.classifications?.[0]||{},seg=c.segment?.name||"",gen=c.genre?.name||"",sub=c.subGenre?.name||"";
+  const fam=c.family||/family|children|kids/i.test(seg+gen+sub);
+  const adult=ev.ageRestrictions?.legalAgeEnforced;
+  const pr=ev.priceRanges?.[0],amt=pr?pr.min:null;
+  const tier=amt==null?null:PRICE_CAP.findIndex(cap=>amt<=cap);
+  const kind=[gen&&gen!=="Undefined"?gen:"",seg&&seg!=="Undefined"?seg:"Event"].filter(Boolean)[0];
+  return {id:"tm"+ev.id,type:"event",name:ev.name,kind,group:"ev",min:adult?adultAge():0,max:fam?12:120,price:tier??2,
+   priceTxt:amt==null?"Price on site":(amt===0?"Free":new Intl.NumberFormat(undefined,{style:"currency",currency:pr.currency||"USD",maximumFractionDigits:0}).format(amt)+"+"),typical:false,unknownPrice:amt==null,
+   lat:+loc.latitude,lon:+loc.longitude,site:ev.url,venue:v.name||"",date:ev.dates?.start?.dateTime||ev.dates?.start?.localDate||"",
+   dateTxt:fmtDate(ev.dates?.start)};
+ }).filter(Boolean);
+}
+function fmtDate(st){
+ if(!st)return "";
+ const d=st.dateTime?new Date(st.dateTime):new Date(st.localDate+"T12:00:00");
+ const day=d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+ return st.dateTime&&!st.timeTBA?day+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):day;
+}
+
+async function search(){
+ busy(true);clearErr();
+ const o=S.origin,rk=reachKm();
+ const jobs=[places(o,rk).then(els=>els.map(placeItem).filter(Boolean)).catch(()=>{err("The places database is busy right now. Wait a few seconds and search again.");return[]})];
+ if(S.key)jobs.push(events(o,rk).catch(x=>{err(x.message==="401"?"Ticketmaster didn't accept that key. Check it in “Turn on live events”.":"Couldn't load live events right now. Places are still shown.");return[]}));
+ const lists=await Promise.all(jobs);
+ const seen=new Set();
+ S.items=lists.flat().filter(i=>{const k=i.name+"|"+i.kind;if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
+ S.shown=24;S.sel=null;busy(false);render(true);
+}
+
+// ---------- filtering & rendering ----------
+function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
+function visible(){
+ const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase();
+ let v=S.items.filter(i=>S.groups.includes(i.group)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!q||i.name.toLowerCase().includes(q)||i.kind.toLowerCase().includes(q)));
+ const s=$("sort").value;
+ const by={near:(a,b)=>a.km-b.km,cheap:(a,b)=>a.price-b.price||a.km-b.km,soon:(a,b)=>(a.date||"9")<(b.date||"9")?-1:(a.date||"9")>(b.date||"9")?1:a.km-b.km,az:(a,b)=>a.name.localeCompare(b.name)}[s];
+ return v.sort(by);
+}
+const ageTxt=i=>i.min>=18?`${i.min}+ only`:i.max<=17?`Ages ${i.min}–${i.max}`:i.min>0?`Ages ${i.min}+`:"All ages";
+const gOf=id=>GROUPS.find(g=>g.id===id);
+
+let map,layer;
+function initMap(){
+ if(map||!window.L)return;
+ map=L.map("map",{scrollWheelZoom:false}).setView([39,-98],3);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+ layer=L.layerGroup().addTo(map);
+}
+function render(fit){
+ initMap();
+ if(!S.origin){$("list").innerHTML="";return}
+ const v=visible(),page=v.slice(0,S.shown);
+ $("title").textContent=v.length?`${v.length} thing${v.length===1?"":"s"} to do`:"Nothing matches yet";
+ $("meta").textContent=`Within about ${S.minutes} min ${MODE_WORD[S.mode]} of ${S.origin.name}`+(reachKm()>40&&S.mode!=="walk"?" (places capped at 40 km)":"");
+ $("list").innerHTML=page.length?page.map(card).join(""):`<div class="empty"><strong>No matches with these filters.</strong>Try a longer travel time, a higher price, or turn on more kinds of fun.</div>`;
+ $("more").hidden=v.length<=S.shown;
+ if(map){
+  layer.clearLayers();
+  const me=L.circleMarker([S.origin.lat,S.origin.lon],{radius:9,color:"#1b1b1f",weight:3,fillColor:"#ffd23f",fillOpacity:1}).bindTooltip("Start").addTo(layer);
+  const pts=[[S.origin.lat,S.origin.lon]];
+  for(const i of page){
+   const m=L.circleMarker([i.lat,i.lon],{radius:i.id===S.sel?10:7,color:"#fff",weight:2,fillColor:gOf(i.group).hex,fillOpacity:.95});
+   m.bindTooltip(i.name);m.on("click",()=>select(i.id,true));m.addTo(layer);pts.push([i.lat,i.lon]);
+  }
+  if(fit){pts.length>1?map.fitBounds(pts,{padding:[30,30],maxZoom:14}):map.setView(pts[0],12)}
+  setTimeout(()=>map.invalidateSize(),0);
+ }
+}
+function card(i){
+ const g=gOf(i.group);
+ const dir=`https://www.google.com/maps/dir/?api=1&origin=${S.origin.lat},${S.origin.lon}&destination=${i.lat},${i.lon}&travelmode=${GMAPS_MODE[S.mode]}`;
+ return `<article class="card${i.id===S.sel?" on":""}" data-id="${esc(i.id)}" tabindex="0">
+  <span class="kind"><span class="dot" style="background:${g.color}"></span>${esc(i.kind)}</span>
+  <h3>${esc(i.name)}</h3>
+  ${i.dateTxt?`<span class="when">${esc(i.dateTxt)}${i.venue?" · "+esc(i.venue):""}</span>`:""}
+  <div class="facts"><span class="pill">≈ ${i.mins} min ${MODE_WORD[S.mode]}</span><span class="pill">${i.km<10?i.km.toFixed(1):Math.round(i.km)} km</span>
+   <span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(i.priceTxt)}${i.typical&&i.price>0?" typical":""}</span><span class="pill">${esc(ageTxt(i))}</span></div>
+  ${i.hours?`<div class="hint">Hours: ${esc(i.hours)}</div>`:""}
+  <div class="acts"><a href="${esc(dir)}" target="_blank" rel="noopener">Directions</a>${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${i.type==="event"?"Tickets":"Website"}</a>`:""}${i.osm?`<a href="${esc(i.osm)}" target="_blank" rel="noopener">Map info</a>`:""}</div>
+ </article>`;
+}
+function select(id,scroll){
+ S.sel=id;const i=S.items.find(x=>x.id===id);render();
+ if(map&&i)map.panTo([i.lat,i.lon]);
+ if(scroll)document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+$("list").addEventListener("click",e=>{if(e.target.closest("a"))return;const c=e.target.closest(".card");if(c)select(c.dataset.id)});
+$("list").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("card"))select(e.target.dataset.id)});
+
+render();
+if(S.zip)$("search").requestSubmit();
+}
+</script>
+</body>
+</html>
