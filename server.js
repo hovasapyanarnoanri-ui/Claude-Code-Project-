@@ -341,14 +341,25 @@ async function cityEvents(params) {
 }
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".md": "text/plain; charset=utf-8" };
+// simple per-visitor limit so a public copy can't be used to hammer town websites
+const hits = new Map();
+function tooMany(req) {
+  const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
+  const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
+  list.push(now); hits.set(ip, list);
+  if (hits.size > 5000) hits.clear();
+  return list.length > 40;
+}
+
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Access-Control-Allow-Origin": "*" }); res.end(body); };
   try {
     if (u.pathname === "/api/health") return send(200, '{"ok":true}');
+    if (u.pathname === "/api/city-events" && tooMany(req)) return send(429, '{"error":"Too many searches. Try again in a few minutes."}');
     if (u.pathname === "/api/city-events") return send(200, JSON.stringify(await cityEvents(u.searchParams)));
     const file = path.join(__dirname, path.normalize(u.pathname === "/" ? "/index.html" : u.pathname));
-    if (!file.startsWith(__dirname + path.sep) || path.basename(file).startsWith(".") || /server\.js$/.test(file)) return send(404, "not found", "text/plain");
+    if (!file.startsWith(__dirname + path.sep) || path.basename(file).startsWith(".") || /(server\.js|package\.json|render\.yaml)$/.test(file)) return send(404, "not found", "text/plain");
     fs.readFile(file, (err, data) => (err ? send(404, "not found", "text/plain") : send(200, data, TYPES[path.extname(file)] || "application/octet-stream")));
   } catch (e) {
     send(500, JSON.stringify({ error: e.message }));

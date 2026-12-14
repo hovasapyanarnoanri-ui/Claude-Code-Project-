@@ -58,3 +58,16 @@ calendar link (an `.ics` or RSS link works best).
 - Town websites differ a lot. Many work, and some have no readable calendar. The app lists which sites it checked and
   how many events it found on each.
 - The free OpenStreetMap servers are shared by everyone. If many people use this app, it should move to its own server or a paid data provider.
+
+## Put it online (free, on Render)
+
+1. Make sure this code is on GitHub (on the `main` branch, or pick the branch it's on in step 4).
+2. Sign up at https://render.com with your GitHub account.
+3. Click **New +** then **Web Service**, and choose this repository.
+4. Render reads `render.yaml`, so the settings are filled in: runtime **Node**, start command `node server.js`, plan **Free**.
+5. Click **Deploy**. After a minute or two you get a link like `https://out-and-about.onrender.com`. Open it on any phone.
+
+On a phone, use the browser's **Share** then **Add to Home Screen** to get an app icon.
+
+On the free plan the app goes to sleep after 15 minutes of no use, so the first visit after a break takes up to a
+minute to load. After that it's fast.

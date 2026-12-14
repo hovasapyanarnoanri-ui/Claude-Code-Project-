@@ -1,0 +1,9 @@
+{
+  "name": "out-and-about",
+  "version": "1.0.0",
+  "description": "Find things to do near any zip or postal code, by travel time, age and price.",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
