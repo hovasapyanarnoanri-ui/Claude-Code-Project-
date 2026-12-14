@@ -12,7 +12,7 @@
 :root{color-scheme:light dark;
  --bg:light-dark(#fffdf7,#14161c);--card:light-dark(#fff,#1d2029);--ink:light-dark(#1b1b1f,#f2f1ec);--soft:light-dark(#5d5d66,#a9abb5);
  --line:light-dark(#e7e3d8,#2e323d);--sun:#ffd23f;--sunInk:#1b1b1f;--coral:#ff5a36;--sky:light-dark(#2f6fe0,#7aa7ff);
- --g-out:#2e9e5b;--g-cul:#7b4ddb;--g-fun:#ff8a1f;--g-night:#d6336c;--g-ev:#2f6fe0}
+ --g-out:#2e9e5b;--g-cul:#7b4ddb;--g-fun:#ff8a1f;--g-night:#d6336c;--g-ev:#2f6fe0;--g-city:#0e9aa7}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
@@ -76,6 +76,11 @@ details.key input{width:100%;height:40px;border:2px solid var(--line);border-rad
 .err{background:#ffe3dc;color:#7a1d08;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px}
 .more{display:block;margin:16px auto 0;height:44px;padding:0 20px;border-radius:12px;border:2px solid var(--ink);background:none;font-weight:700;cursor:pointer}
 .more[hidden],[hidden]{display:none}
+.sites{list-style:none;padding:0;margin:6px 0 10px;font-size:13px}.sites li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.sites li span{color:var(--soft);white-space:nowrap}
+.sites button{background:none;border:0;color:var(--coral);font-weight:700;cursor:pointer;min-height:32px}
+.addrow{display:flex;gap:6px}.addrow input{margin:4px 0}.add{height:40px;margin-top:4px;padding:0 14px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.pill.hot{background:var(--coral);color:#fff}.pill.today{background:var(--sun);color:#1b1b1f}
+.src{font-size:12px;color:var(--soft)}.desc{font-size:14px;color:var(--soft);margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 footer{border-top:2px solid var(--line);padding:18px 0 30px;font-size:13px;color:var(--soft)}
 .leaflet-container{font:inherit}
 
@@ -123,6 +128,17 @@ footer{border-top:2px solid var(--line);padding:18px 0 30px;font-size:13px;color
   <section>
    <h2>When (for events)</h2>
    <div class="chips" id="whens"></div>
+   <div class="chips" style="margin-top:8px"><button type="button" class="chip" id="limited" aria-pressed="false"><span class="dot" style="background:var(--coral)"></span>Limited time only</button></div>
+  </section>
+  <section>
+   <details class="key" id="cityBox">
+    <summary>City &amp; town websites</summary>
+    <p class="hint" id="cityState">Events are read from the official websites of towns near you.</p>
+    <ul class="sites" id="cityList"></ul>
+    <label class="hint" for="mySite">Add your town's website or calendar link:</label>
+    <div class="addrow"><input id="mySite" type="url" placeholder="https://www.yourtown.gov" autocomplete="off"><button type="button" class="add" id="addSite">Add</button></div>
+    <ul class="sites" id="mySites"></ul>
+   </details>
   </section>
   <section>
    <details class="key" id="keyBox">
@@ -150,7 +166,7 @@ footer{border-top:2px solid var(--line);padding:18px 0 30px;font-size:13px;color
  </div>
 </main>
 
-<footer><div class="wrap">Places come from © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Events come from Ticketmaster when you add a key. Travel times are estimates based on straight-line distance, so check the directions link before you go. Prices for places are typical ranges, not quotes.</div></footer>
+<footer><div class="wrap">Places come from © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Town events are read from the official websites of nearby towns, so check the event page for final details. Concerts and shows come from Ticketmaster when you add a key. Travel times are estimates based on straight-line distance, so check the directions link before you go. Prices for places are typical ranges, not quotes.</div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -166,7 +182,8 @@ const GROUPS=[
  {id:"cul",label:"Museums & culture",color:"var(--g-cul)",hex:"#7b4ddb"},
  {id:"fun",label:"Games & activities",color:"var(--g-fun)",hex:"#ff8a1f"},
  {id:"night",label:"Nightlife (adults)",color:"var(--g-night)",hex:"#d6336c"},
- {id:"ev",label:"Live events",color:"var(--g-ev)",hex:"#2f6fe0"}];
+ {id:"city",label:"Town events",color:"var(--g-city)",hex:"#0e9aa7"},
+ {id:"ev",label:"Concerts & shows",color:"var(--g-ev)",hex:"#2f6fe0"}];
 const A="ADULT"; // replaced by 18 or 21 depending on country
 // [label, group, OSM filter, min age, max age, typical price tier 0..4]
 const KINDS=[
@@ -215,10 +232,12 @@ const WHENS=[{id:"today",label:"Today"},{id:"weekend",label:"This weekend"},{id:
 
 // ---------- state ----------
 const store={get(k,d){try{const v=localStorage.getItem("oa:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa:"+k,JSON.stringify(v))}catch{}}};
-const S={age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),groups:store.get("groups",["out","cul","fun","ev"]),when:store.get("when","week"),
+const S={age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),groups:store.get("groups",["out","cul","fun","city","ev"]),limited:store.get("limited",false),mySites:store.get("mySites",[]),sites:[],when:store.get("when","week"),
  key:store.get("key",""),mode:store.get("mode","drive"),minutes:store.get("minutes",30),zip:store.get("zip",""),country:store.get("country",guessCountry()),
  origin:null,items:[],shown:24,sel:null};
+if(!store.get("v2",false)){if(!S.groups.includes("city"))S.groups.push("city");store.set("groups",S.groups);store.set("v2",true)}
 const $=id=>document.getElementById(id);
+const SERVER=/^https?:$/.test(location.protocol);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function guessCountry(){
@@ -244,7 +263,17 @@ chips("ages",AGES,id=>S.age===id&&!S.exact,id=>{S.age=id;S.exact="";$("exactAge"
 const drawAges=()=>{for(const b of $("ages").children)b.setAttribute("aria-pressed",String(S.age===b.dataset.id&&!S.exact))};
 chips("prices",PRICES,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
 chips("groups",GROUPS,id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups);if(id==="ev"&&S.groups.includes("ev")&&!S.key)$("keyBox").open=true},true);
-chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.origin)search()});
+chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id)});
+const drawLimited=()=>$("limited").setAttribute("aria-pressed",String(S.limited));drawLimited();
+$("limited").addEventListener("click",()=>{S.limited=!S.limited;store.set("limited",S.limited);drawLimited();S.shown=24;render()});
+function drawSites(){
+ $("cityState").textContent=!SERVER?"To read town websites, start the app with the helper server (see README: node server.js).":S.sites.length?"Checked these websites for events:":"Events are read from the official websites of towns near you. Search to see which ones.";
+ $("cityList").innerHTML=S.sites.map(x=>`<li><a href="${esc(x.site)}" target="_blank" rel="noopener">${esc(x.town||x.site)}</a><span>${x.found?x.found+(x.found===1?" event":" events"):x.error?"couldn't read":"no calendar found"}</span></li>`).join("");
+ $("mySites").innerHTML=S.mySites.map((u,n)=>`<li><span style="color:inherit;white-space:normal;overflow-wrap:anywhere">${esc(u)}</span><button type="button" data-n="${n}">Remove</button></li>`).join("");
+}
+drawSites();
+$("addSite").addEventListener("click",()=>{let u=$("mySite").value.trim();if(!u)return;if(!/^https?:\/\//i.test(u))u="https://"+u;if(!S.mySites.includes(u))S.mySites.push(u);store.set("mySites",S.mySites);$("mySite").value="";drawSites();if(S.origin)search()});
+$("mySites").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.mySites.splice(+b.dataset.n,1);store.set("mySites",S.mySites);drawSites();if(S.origin)search()});
 $("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);drawAges();render()});
 $("q").addEventListener("input",()=>{S.shown=24;render()});
 $("sort").addEventListener("change",render);
@@ -323,11 +352,18 @@ function range(){
  if(S.when==="today"){e.setHours(23,59,59)}
  else if(S.when==="weekend"){const d=now.getDay();if(d!==6&&d!==0){s.setDate(now.getDate()+6-d);s.setHours(0,0,0)}e.setTime(s.getTime());if(s.getDay()===6)e.setDate(s.getDate()+1);e.setHours(23,59,59)}
  else e.setDate(now.getDate()+(S.when==="week"?7:30));
- const f=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
- return [f(s),f(e)];
+ return [s,e];
 }
+const parseLocal=d=>d?new Date(/T/.test(d)?d:d+"T00:00:00"):null;
+function inRange(i){
+ if(!i.date)return true;
+ const [a,b]=range(),st=parseLocal(i.date),en=i.end?parseLocal(i.end):new Date(st.getTime()+3*36e5);
+ return st<=b&&en>=a;
+}
+function isToday(i){if(!i.date)return false;const t=new Date(),a=new Date(t.getFullYear(),t.getMonth(),t.getDate()),b=new Date(a.getTime()+864e5);const st=parseLocal(i.date),en=i.end?parseLocal(i.end):st;return st<b&&en>=a}
 async function events(o,radiusKm){
- const [a,b]=range();
+ const f=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z"),now=new Date();
+ const a=f(now),b=f(new Date(now.getTime()+30*864e5));
  const url=`https://app.ticketmaster.com/discovery/v2/events.json?apikey=${encodeURIComponent(S.key)}&latlong=${o.lat.toFixed(4)},${o.lon.toFixed(4)}&radius=${Math.max(1,Math.round(radiusKm))}&unit=km&size=150&sort=date,asc&startDateTime=${a}&endDateTime=${b}`;
  const j=await getJSON(url);
  return (j._embedded?.events||[]).map(ev=>{
@@ -340,9 +376,34 @@ async function events(o,radiusKm){
   const kind=[gen&&gen!=="Undefined"?gen:"",seg&&seg!=="Undefined"?seg:"Event"].filter(Boolean)[0];
   return {id:"tm"+ev.id,type:"event",name:ev.name,kind,group:"ev",min:adult?adultAge():0,max:fam?12:120,price:tier??2,
    priceTxt:amt==null?"Price on site":(amt===0?"Free":new Intl.NumberFormat(undefined,{style:"currency",currency:pr.currency||"USD",maximumFractionDigits:0}).format(amt)+"+"),typical:false,unknownPrice:amt==null,
-   lat:+loc.latitude,lon:+loc.longitude,site:ev.url,venue:v.name||"",date:ev.dates?.start?.dateTime||ev.dates?.start?.localDate||"",
+   lat:+loc.latitude,lon:+loc.longitude,site:ev.url,venue:v.name||"",date:ev.dates?.start?.dateTime||ev.dates?.start?.localDate||"",end:ev.dates?.end?.dateTime||null,
    dateTxt:fmtDate(ev.dates?.start)};
  }).filter(Boolean);
+}
+async function cityEvents(o,radiusKm){
+ const qs=new URLSearchParams({lat:o.lat.toFixed(4),lon:o.lon.toFixed(4),km:Math.max(3,Math.min(radiusKm,40)).toFixed(1),days:30});
+ S.mySites.forEach(u=>qs.append("site",u));
+ const j=await getJSON("api/city-events?"+qs);
+ S.sites=j.sites||[];drawSites();
+ return (j.events||[]).map((e,n)=>{
+  const exact=isFinite(e.lat)&&isFinite(e.lon);
+  const tier=e.free?0:e.price!=null?PRICE_CAP.findIndex(c=>e.price<=c):null;
+  const money=e.price!=null&&e.price>0?new Intl.NumberFormat(undefined,{style:"currency",currency:e.currency||"USD",maximumFractionDigits:0}).format(e.price):"";
+  return {id:"c"+n+"_"+e.start,type:"event",group:"city",name:e.title,kind:e.limited?"Limited time":`${e.town||"Town"} event`,
+   min:Math.min(e.min,120),max:e.max,price:tier??2,unknownPrice:tier==null,priceTxt:e.free?"Free":money?money:"Price on site",typical:false,
+   lat:exact?e.lat:e.townLat,lon:exact?e.lon:e.townLon,approx:!exact,town:e.town,site:e.url,venue:e.where,date:e.start,end:e.end,limited:e.limited,
+   desc:e.desc,source:e.source,dateTxt:fmtCity(e)};
+ });
+}
+function fmtCity(e){
+ const st=parseLocal(e.start),en=e.end?parseLocal(e.end):null,now=new Date();
+ const day=d=>d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+ const time=d=>d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+ if(en&&en.toDateString()!==st.toDateString()){
+  const endTxt=en.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  return st<=now?`On now, through ${endTxt}`:`${day(st)} to ${endTxt}`;
+ }
+ return e.allDay?`${day(st)}, all day`:`${day(st)}, ${time(st)}`+(en?` to ${time(en)}`:"");
 }
 function fmtDate(st){
  if(!st)return "";
@@ -355,10 +416,11 @@ async function search(){
  busy(true);clearErr();
  const o=S.origin,rk=reachKm();
  const jobs=[places(o,rk).then(els=>els.map(placeItem).filter(Boolean)).catch(()=>{err("The places database is busy right now. Wait a few seconds and search again.");return[]})];
+ if(SERVER)jobs.push(cityEvents(o,rk).catch(()=>{err("Couldn't read town websites right now. Other results are still shown.");return[]}));
  if(S.key)jobs.push(events(o,rk).catch(x=>{err(x.message==="401"?"Ticketmaster didn't accept that key. Check it in “Turn on live events”.":"Couldn't load live events right now. Places are still shown.");return[]}));
  const lists=await Promise.all(jobs);
  const seen=new Set();
- S.items=lists.flat().filter(i=>{const k=i.name+"|"+i.kind;if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
+ S.items=lists.flat().filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
  S.shown=24;S.sel=null;busy(false);render(true);
 }
 
@@ -366,7 +428,9 @@ async function search(){
 function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
 function visible(){
  const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase();
- let v=S.items.filter(i=>S.groups.includes(i.group)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!q||i.name.toLowerCase().includes(q)||i.kind.toLowerCase().includes(q)));
+ let v=S.items.filter(i=>S.groups.includes(i.group)&&inRange(i)&&(!S.limited||i.limited)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!q||i.name.toLowerCase().includes(q)||i.kind.toLowerCase().includes(q)));
+ const once=new Map();
+ v=v.sort((a,b)=>(a.date||"")<(b.date||"")?-1:1).filter(i=>{if(i.group!=="city")return true;const k=i.name.toLowerCase();const f=once.get(k);if(f){f.more++;return false}i.more=0;once.set(k,i);return true});
  const s=$("sort").value;
  const by={near:(a,b)=>a.km-b.km,cheap:(a,b)=>a.price-b.price||a.km-b.km,soon:(a,b)=>(a.date||"9")<(b.date||"9")?-1:(a.date||"9")>(b.date||"9")?1:a.km-b.km,az:(a,b)=>a.name.localeCompare(b.name)}[s];
  return v.sort(by);
@@ -407,11 +471,13 @@ function card(i){
  return `<article class="card${i.id===S.sel?" on":""}" data-id="${esc(i.id)}" tabindex="0">
   <span class="kind"><span class="dot" style="background:${g.color}"></span>${esc(i.kind)}</span>
   <h3>${esc(i.name)}</h3>
-  ${i.dateTxt?`<span class="when">${esc(i.dateTxt)}${i.venue?" · "+esc(i.venue):""}</span>`:""}
-  <div class="facts"><span class="pill">≈ ${i.mins} min ${MODE_WORD[S.mode]}</span><span class="pill">${i.km<10?i.km.toFixed(1):Math.round(i.km)} km</span>
+  ${i.dateTxt?`<span class="when">${esc(i.dateTxt)}${i.more?` (+ ${i.more} more date${i.more>1?"s":""})`:""}${i.venue?" · "+esc(i.venue):""}</span>`:""}
+  ${i.desc?`<p class="desc">${esc(i.desc)}</p>`:""}
+  <div class="facts">${isToday(i)?`<span class="pill today">Today</span>`:""}${i.limited?`<span class="pill hot">Limited time</span>`:""}<span class="pill">≈ ${i.mins} min ${MODE_WORD[S.mode]}${i.approx?" to "+esc(i.town||"town"):""}</span><span class="pill">${i.km<10?i.km.toFixed(1):Math.round(i.km)} km</span>
    <span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(i.priceTxt)}${i.typical&&i.price>0?" typical":""}</span><span class="pill">${esc(ageTxt(i))}</span></div>
   ${i.hours?`<div class="hint">Hours: ${esc(i.hours)}</div>`:""}
-  <div class="acts"><a href="${esc(dir)}" target="_blank" rel="noopener">Directions</a>${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${i.type==="event"?"Tickets":"Website"}</a>`:""}${i.osm?`<a href="${esc(i.osm)}" target="_blank" rel="noopener">Map info</a>`:""}</div>
+  <div class="acts"><a href="${esc(dir)}" target="_blank" rel="noopener">Directions</a>${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${i.group==="ev"?"Tickets":i.type==="event"?"Event page":"Website"}</a>`:""}${i.osm?`<a href="${esc(i.osm)}" target="_blank" rel="noopener">Map info</a>`:""}</div>
+  ${i.source?`<span class="src">From ${esc(i.source)}</span>`:""}
  </article>`;
 }
 function select(id,scroll){
