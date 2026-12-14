@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Out &amp; About</title>
+<meta name="claude:search" content="A finder for things to do near a zip or postal code, anywhere in the world. You set how many minutes you will drive, ride, bike or walk, who is going, and a price limit, and get cards for parks, museums, activities and events, including what is on today and limited-time events. Bright sunshine-yellow header with rounded filter chips. Similar to a local events guide or weekend planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fffdf7,#14161c);--card:light-dark(#fff,#1d2029);--ink:light-dark(#1b1b1f,#f2f1ec);--soft:light-dark(#5d5d66,#a9abb5);
+ --line:light-dark(#e7e3d8,#2e323d);--chip:light-dark(#f3efe3,#272b36);--sun:#ffd23f;--coral:#e8452a;--link:light-dark(#2f6fe0,#8fb3ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+a{color:var(--link)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--sun);color:#1b1b1f;padding:26px 0 22px}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{margin:6px 0 16px;font-size:17px;max-width:60ch}
+form{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.5fr) auto;gap:10px;align-items:end}
+.lbl{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+form input,form select{width:100%;height:48px;border:2px solid #1b1b1f;border-radius:12px;padding:0 12px;background:#fff;color:#1b1b1f;font-size:16px}
+.travel{display:flex;gap:8px;align-items:center}
+.travel select{flex:0 0 45%}
+.mins{display:flex;align-items:center;gap:8px;flex:1}
+.mins input{flex:1;accent-color:#1b1b1f;border:0;padding:0;background:none;height:48px}
+.mins output{font-weight:700;white-space:nowrap;min-width:4.3em}
+.go{height:48px;padding:0 22px;border:0;border-radius:12px;background:#1b1b1f;color:#fff;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;padding-top:22px;padding-bottom:36px}
+aside section{margin-bottom:18px}
+aside h2{font-size:20px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 13px;min-height:44px;cursor:pointer;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.age{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.age input{width:84px;height:44px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px}
+.status h2{font-size:clamp(26px,3.6vw,34px)}
+.meta{color:var(--soft);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools input,.tools select{height:44px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-size:19px;overflow-wrap:anywhere}
+.kind{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--soft)}
+.when{font-size:14px;font-weight:700;color:var(--coral)}
+.why{font-size:14px;margin:0}
+.facts{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.pill{background:var(--chip);border-radius:8px;padding:3px 8px;font-weight:700}
+.pill.free{background:#d8f5e3;color:#145c34}.pill.hot{background:var(--coral);color:#fff}.pill.today{background:var(--sun);color:#1b1b1f}
+.acts{display:flex;gap:14px;flex-wrap:wrap;margin-top:auto;padding-top:4px;font-size:14px;font-weight:700}
+.acts a{display:inline-flex;align-items:center;min-height:40px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center;color:var(--soft)}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--coral);transition:width .4s}
+.err{background:#ffe3dc;color:#7a1d08;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+.note{border-left:4px solid var(--sun);padding:6px 12px;margin:0 0 14px;font-size:14px;color:var(--soft)}
+footer{border-top:2px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--soft)}
+[hidden]{display:none!important}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 20px}}
+@media(max-width:700px){form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Out &amp; About</h1>
+  <p>Type a zip or postal code and find fun things to do nearby, for any age and any budget, anywhere in the world.</p>
+  <form id="search">
+   <div><label class="lbl" for="zip">Zip / postal code and country</label><input id="zip" placeholder="e.g. 90210, USA" autocomplete="postal-code" required></div>
+   <div><span class="lbl">How far will you travel?</span>
+    <div class="travel">
+     <select id="mode" aria-label="Travel mode"><option value="drive">Driving</option><option value="transit">Bus / train</option><option value="bike">Biking</option><option value="walk">Walking</option></select>
+     <div class="mins"><input type="range" id="minutes" min="5" max="90" step="5" value="30" aria-label="Minutes of travel"><output id="minsOut">30 min</output></div>
+    </div>
+   </div>
+   <button class="go" id="go" type="submit">Find things to do</button>
+  </form>
+ </div>
+</header>
+
+<main class="wrap">
+ <aside>
+  <section>
+   <h2>Who's going?</h2>
+   <div class="chips" id="ages"></div>
+   <div class="age"><label for="exactAge">Or a specific age:</label><input id="exactAge" type="number" min="0" max="110" inputmode="numeric" placeholder="Age"></div>
+  </section>
+  <section>
+   <h2>Price</h2>
+   <div class="chips" id="prices"></div>
+  </section>
+  <section>
+   <h2>Kinds of fun</h2>
+   <div class="chips" id="groups"></div>
+  </section>
+  <section>
+   <h2>When</h2>
+   <div class="chips" id="whens"></div>
+   <div class="chips" style="margin-top:8px"><button type="button" class="chip" id="limited" aria-pressed="false"><span class="dot" style="background:var(--coral)"></span>Limited time only</button></div>
+  </section>
+ </aside>
+
+ <div>
+  <div class="status">
+   <div><h2 id="title">Where to?</h2><div class="meta" id="meta">Enter a zip code above and press Find things to do.</div></div>
+   <div class="tools">
+    <input id="q" type="search" placeholder="Filter by name" aria-label="Filter by name">
+    <select id="sort" aria-label="Sort"><option value="near">Closest first</option><option value="cheap">Cheapest first</option><option value="az">A to Z</option></select>
+   </div>
+  </div>
+  <div id="loading" hidden><div class="bar"><i id="barFill"></i></div><div class="meta" id="loadTxt"></div></div>
+  <div id="errors"></div>
+  <p class="note" id="note" hidden></p>
+  <div class="list" id="list"></div>
+ </div>
+</main>
+
+<footer><div class="wrap">Suggestions come from Claude's own knowledge, not a live listing, so hours, prices and dates can change. Check the place's website before you go. Travel times are estimates.</div></footer>
+
+<script>
+{
+const GROUPS=[{id:"out",label:"Outdoors",c:"#2e9e5b"},{id:"cul",label:"Museums & culture",c:"#7b4ddb"},{id:"fun",label:"Games & activities",c:"#ff8a1f"},{id:"ev",label:"Events & festivals",c:"#0e9aa7"},{id:"night",label:"Nightlife (adults)",c:"#d6336c"}];
+const AGES=[{id:"all",label:"Everyone",r:[0,120]},{id:"tod",label:"Little kids 0–5",r:[0,5]},{id:"kid",label:"Kids 6–12",r:[6,12]},{id:"teen",label:"Teens 13–17",r:[13,17]},{id:"adult",label:"Adults",r:[18,64]},{id:"senior",label:"Seniors",r:[65,120]}];
+const PRICES=[{id:0,label:"Free"},{id:1,label:"$"},{id:2,label:"$$"},{id:3,label:"$$$"},{id:4,label:"Any price"}];
+const WHENS=[{id:"today",label:"Today"},{id:"weekend",label:"This weekend"},{id:"week",label:"Next 7 days"},{id:"month",label:"Next 30 days"}];
+const MODE={drive:"drive",transit:"by transit",bike:"bike ride",walk:"walk"};
+const MODE_LONG={drive:"driving",transit:"by bus or train",bike:"biking",walk:"walking"};
+
+const store={get(k,d){try{const v=localStorage.getItem("oa2:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa2:"+k,JSON.stringify(v))}catch{}}};
+const S={zip:store.get("zip",""),mode:store.get("mode","drive"),minutes:store.get("minutes",30),age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),
+ groups:store.get("groups",["out","cul","fun","ev"]),when:store.get("when","week"),limited:store.get("limited",false),res:store.get("res",null)};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||"")?u:"";
+
+$("zip").value=S.zip;$("mode").value=S.mode;$("minutes").value=S.minutes;$("exactAge").value=S.exact;
+const showMins=()=>{$("minsOut").textContent=$("minutes").value+" min"};showMins();
+$("minutes").addEventListener("input",showMins);
+
+function chips(el,opts,isOn,onClick){
+ const draw=()=>{$(el).innerHTML=opts.map(o=>`<button type="button" class="chip" data-id="${o.id}" aria-pressed="${isOn(o.id)}">${o.c?`<span class="dot" style="background:${o.c}"></span>`:""}${esc(o.label)}</button>`).join("")};
+ $(el).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;onClick(opts.find(x=>String(x.id)===b.dataset.id).id);draw();render()});
+ draw();return draw;
+}
+const drawAges=chips("ages",AGES,id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","")});
+chips("prices",PRICES,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
+chips("groups",GROUPS,id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups)});
+chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.res&&S.res.when!==id)$("meta").textContent="Press Find things to do to update events for this time.";});
+const drawLimited=()=>$("limited").setAttribute("aria-pressed",String(S.limited));drawLimited();
+$("limited").addEventListener("click",()=>{S.limited=!S.limited;store.set("limited",S.limited);drawLimited();render()});
+$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);drawAges();render()});
+$("q").addEventListener("input",render);
+$("sort").addEventListener("change",render);
+
+function err(m){$("errors").innerHTML=`<div class="err">${esc(m)}</div>`}
+function today(){const d=new Date();return d.toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}
+function whenTxt(){return {today:"today",weekend:"this coming weekend",week:"the next 7 days",month:"the next 30 days"}[S.when]}
+
+function prompt(){
+ return `You are a friendly local guide. Suggest things to do near this location.
+
+Location (zip/postal code, maybe with a country): ${JSON.stringify(S.zip)}
+Today is ${today()}.
+Travel limit: at most ${S.minutes} minutes ${MODE_LONG[S.mode]} from that location.
+Time window for events: ${whenTxt()}.
+
+Give 30 real, specific suggestions that you are confident actually exist near there. Mix:
+- places to go (parks, playgrounds, trails, beaches, museums, libraries, zoos, aquariums, bowling, mini golf, trampoline parks, cinemas, etc.)
+- events: regular events (weekly farmers markets, library storytimes, free museum days) and seasonal or limited-time ones that normally happen in this time window (holiday light shows, festivals, ice rinks, traveling exhibits).
+Cover every age group (toddlers, kids, teens, adults, seniors) and every budget, with at least 8 free options. Include 3 or 4 adult nightlife options (breweries, comedy clubs, live music bars).
+Never invent places, events or web addresses. If you're unsure an event happens this year, leave it out or say "usually" in "when".
+
+Answer with only JSON, no other text, in this exact shape:
+{"area":"name of the town/area you understood, with state/country","currency":"3-letter code","items":[
+ {"name":"...","group":"out|cul|fun|ev|night","kind":"short type, e.g. Park, Museum, Farmers market","event":true|false,
+  "when":"for events: when it runs, e.g. Saturdays 8am–1pm or Late Nov to early Jan; for places: usual hours or empty",
+  "today":true if it is open or happening today (${today()}), else false,
+  "limited":true only for things around for a limited time (seasonal, festival, pop-up, traveling exhibit), else false,
+  "minutes":estimated one-way ${MODE_LONG[S.mode]} minutes from the location (integer),
+  "tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, local currency),
+  "price":"short price text, e.g. Free, About $12 adults / $8 kids",
+  "minAge":youngest suitable age (21 or 18 for bars as local law says), "maxAge":oldest suitable age (use 120 if no limit),
+  "why":"one short, specific sentence on why it's fun",
+  "address":"street address or neighborhood and town",
+  "url":"official https website if you are sure of it, else empty"}
+]}`;
+}
+
+let busy=false;
+$("search").addEventListener("submit",async e=>{
+ e.preventDefault();if(busy)return;
+ S.zip=$("zip").value.trim();S.mode=$("mode").value;S.minutes=+$("minutes").value;
+ ["zip","mode","minutes"].forEach(k=>store.set(k,S[k]));
+ if(!S.zip)return;
+ const sample=await claude.use("sample");
+ if(!sample)return err("This page can't ask Claude right now. Open it on claude.ai while signed in, then try again.");
+ busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("title").textContent="Looking around…";
+ const t0=Date.now();const tick=setInterval(()=>{$("loadTxt").textContent=`Claude is picking spots near ${S.zip}… ${Math.round((Date.now()-t0)/1000)} s`},500);
+ try{
+  const out=await sample(prompt(),{modelTier:"default",onText:({text})=>{const n=(text.match(/"name"\s*:/g)||[]).length;$("barFill").style.width=Math.min(100,n/30*100)+"%";$("loadTxt").textContent=`Found ${n} of about 30 ideas…`}});
+  const txt=out.text.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}");
+  const j=JSON.parse(txt);
+  const items=(Array.isArray(j.items)?j.items:[]).filter(i=>i&&i.name).map((i,n)=>({
+   n,name:String(i.name),group:GROUPS.some(g=>g.id===i.group)?i.group:"fun",kind:String(i.kind||""),event:!!i.event,when:String(i.when||""),today:!!i.today,limited:!!i.limited,
+   minutes:Math.max(1,Math.round(+i.minutes||0)),tier:Math.min(4,Math.max(0,Math.round(+i.tier||0))),price:String(i.price||""),minAge:+i.minAge||0,maxAge:+i.maxAge||120,
+   why:String(i.why||""),address:String(i.address||""),url:safeUrl(String(i.url||""))}));
+  S.res={area:String(j.area||S.zip),items,when:S.when,mode:S.mode,minutes:S.minutes,at:Date.now(),zip:S.zip};
+  store.set("res",S.res);
+  if(!items.length)err("Claude didn't find suggestions for that. Try adding the country, e.g. “90210, USA”, or a town name.");
+ }catch(x){
+  err(x&&x.code==="rate_limited"?"Too many searches in a row. Wait a minute and try again.":x&&x.code==="not_granted"?"This page needs your OK to ask Claude. Press Find things to do again and allow it.":"Something went wrong getting suggestions. Please try again.");
+ }finally{clearInterval(tick);busy=false;$("go").disabled=false;$("loading").hidden=true;$("barFill").style.width="0";render()}
+});
+
+function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
+const ageTxt=i=>i.minAge>=18?`${i.minAge}+ only`:i.maxAge<=17?`Ages ${i.minAge}–${i.maxAge}`:i.minAge>0?`Ages ${i.minAge}+`:"All ages";
+const gOf=id=>GROUPS.find(g=>g.id===id);
+
+function render(){
+ const r=S.res;
+ if(!r){$("list").innerHTML="";$("note").hidden=true;return}
+ const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase();
+ let v=r.items.filter(i=>S.groups.includes(i.group)&&i.minAge<=hi&&i.maxAge>=lo&&(S.price===4||i.tier<=S.price)&&(!S.limited||i.limited)&&(S.when!=="today"||!i.event||i.today)&&(!q||(i.name+" "+i.kind).toLowerCase().includes(q)));
+ const s=$("sort").value;
+ v.sort(s==="cheap"?(a,b)=>a.tier-b.tier||a.minutes-b.minutes:s==="az"?(a,b)=>a.name.localeCompare(b.name):(a,b)=>a.minutes-b.minutes);
+ $("title").textContent=v.length?`${v.length} thing${v.length===1?"":"s"} to do`:"Nothing matches yet";
+ const found=new Date(r.at).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+ $("meta").textContent=`Near ${r.area}, within about ${r.minutes} min ${MODE[r.mode]}. Found ${found}.`;
+ $("note").hidden=false;$("note").textContent="These ideas come from Claude's knowledge, not a live calendar. Dates and prices can change, so check before you go.";
+ $("list").innerHTML=v.length?v.map(card).join(""):`<div class="empty"><strong>No matches with these filters.</strong>Try a higher price, another age group, or turn on more kinds of fun.</div>`;
+}
+function card(i){
+ const g=gOf(i.group),place=encodeURIComponent(`${i.name}, ${i.address||S.res.area}`);
+ const dir=`https://www.google.com/maps/search/?api=1&query=${place}`;
+ const look=`https://www.google.com/search?q=${encodeURIComponent(i.name+" "+S.res.area)}`;
+ return `<article class="card">
+  <span class="kind"><span class="dot" style="background:${g.c}"></span>${esc(i.kind||g.label)}</span>
+  <h3>${esc(i.name)}</h3>
+  ${i.when?`<span class="when">${esc(i.when)}</span>`:""}
+  ${i.why?`<p class="why">${esc(i.why)}</p>`:""}
+  <div class="facts">${i.today?`<span class="pill today">${i.event?"Today":"Open today"}</span>`:""}${i.limited?`<span class="pill hot">Limited time</span>`:""}<span class="pill">≈ ${i.minutes} min ${MODE[S.res.mode]}</span><span class="pill${i.tier===0?" free":""}">${esc(i.price||(i.tier?"$".repeat(i.tier):"Free"))}</span><span class="pill">${esc(ageTxt(i))}</span></div>
+  ${i.address?`<span class="meta">${esc(i.address)}</span>`:""}
+  <div class="acts"><a href="${esc(dir)}" target="_blank" rel="noopener">Map &amp; directions</a>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">Website</a>`:""}<a href="${esc(look)}" target="_blank" rel="noopener">Check details</a></div>
+ </article>`;
+}
+render();
+}
+</script>
+</body>
+</html>
