@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Out &amp; About</title>
+<meta name="description" content="Find fun things to do near any zip or postal code in the world, by travel time, age and budget. Free, no sign-up.">
+<meta name="theme-color" content="#ffd23f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Out &amp; About">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:title" content="Out &amp; About">
+<meta property="og:description" content="Fun things to do near you, for any age and any budget, anywhere in the world.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="bar0">
+   <button type="button" class="install" id="install" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-t="install">Install app</span></button>
+   <label class="langSel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="sr" data-t="lang">Language</span><select id="lang" data-ta="lang" aria-label="Language"></select></label>
+  </div>
+  <div class="top">
+   <div>
+    <h1>Out &amp; About</h1>
+    <p class="tag" data-t="appTag">Fun things to do near you, for any age and any budget, anywhere in the world.</p>
+   </div>
+   <svg class="town" viewBox="0 0 380 150" role="img" aria-label="A small town with a ferris wheel, trees and houses under the sun">
+    <circle cx="320" cy="38" r="22" fill="#ff8a1f"/>
+    <g stroke="#1b1b1f" stroke-width="3" fill="none"><circle cx="90" cy="70" r="46"/><line x1="90" y1="70" x2="90" y2="24"/><line x1="90" y1="70" x2="136" y2="70"/><line x1="90" y1="70" x2="44" y2="70"/><line x1="90" y1="70" x2="122" y2="38"/><line x1="90" y1="70" x2="58" y2="38"/><line x1="90" y1="70" x2="122" y2="102"/><line x1="90" y1="70" x2="58" y2="102"/><path d="M70 150 L90 70 L110 150"/></g>
+    <g fill="#d83a1f"><rect x="84" y="16" width="12" height="10" rx="3"/><rect x="130" y="64" width="12" height="10" rx="3"/><rect x="38" y="64" width="12" height="10" rx="3"/><rect x="116" y="32" width="12" height="10" rx="3"/><rect x="52" y="32" width="12" height="10" rx="3"/><rect x="116" y="96" width="12" height="10" rx="3"/><rect x="52" y="96" width="12" height="10" rx="3"/></g>
+    <path d="M150 150 V96 l26-22 26 22 V150Z" fill="#fff" stroke="#1b1b1f" stroke-width="3"/><rect x="168" y="120" width="16" height="30" fill="#2457c5"/>
+    <path d="M212 150 V80 h44 V150Z" fill="#7b4ddb" stroke="#1b1b1f" stroke-width="3"/><g fill="#ffd23f"><rect x="220" y="90" width="10" height="10"/><rect x="238" y="90" width="10" height="10"/><rect x="220" y="110" width="10" height="10"/><rect x="238" y="110" width="10" height="10"/></g>
+    <path d="M266 150 V104 l22-18 22 18 V150Z" fill="#fff" stroke="#1b1b1f" stroke-width="3"/><rect x="282" y="124" width="12" height="26" fill="#d83a1f"/>
+    <g fill="#2e9e5b" stroke="#1b1b1f" stroke-width="3"><circle cx="334" cy="112" r="18"/><circle cx="362" cy="122" r="14"/></g>
+    <g stroke="#1b1b1f" stroke-width="3"><line x1="334" y1="130" x2="334" y2="150"/><line x1="362" y1="136" x2="362" y2="150"/></g>
+    <line x1="0" y1="149" x2="380" y2="149" stroke="#1b1b1f" stroke-width="3"/>
+   </svg>
+  </div>
+  <form class="search" id="search">
+   <div class="zipRow">
+    <div><label class="lbl" for="zip" data-t="zipLbl">Zip / postal code or town</label><input id="zip" data-tp="zipPh" placeholder="e.g. 91405" autocomplete="postal-code" required></div>
+    <div><label class="lbl" for="country" data-t="countryLbl">Country</label><select id="country"></select></div>
+   </div>
+   <div><span class="lbl" data-t="goLbl">How far will you go?</span>
+    <div class="travel">
+     <select id="mode" data-ta="goLbl" aria-label="How far will you go?"><option value="drive" data-t="drive">Driving</option><option value="transit" data-t="transit">Bus / train</option><option value="bike" data-t="bike">Biking</option><option value="walk" data-t="walk">Walking</option></select>
+     <div class="mins"><input type="range" id="minutes" min="5" max="90" step="5" value="30" data-ta="goLbl" aria-label="How far will you go?"><output id="minsOut">30 min</output></div>
+    </div>
+   </div>
+   <button class="go" id="go" type="submit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span data-t="find">Find things to do</span></button>
+  </form>
+  <div class="sub"><button type="button" class="linkbtn" id="locate"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg><span data-t="locate">Use my location</span></button><span class="recent" id="recent"></span></div>
+  <div class="vibes" id="vibes"></div>
+ </div>
+</header>
+
+<nav class="tabs"><div class="wrap" role="tablist">
+ <button class="tab" role="tab" id="t-ideas" data-v="ideas"><span data-t="tIdeas">Ideas</span> <span class="count" id="c-ideas">0</span></button>
+ <button class="tab" role="tab" id="t-plan" data-v="plan"><span data-t="tPlan">Plan my day</span></button>
+ <button class="tab" role="tab" id="t-saved" data-v="saved"><span data-t="tSaved">Saved</span> <span class="count" id="c-saved">0</span></button>
+</div></nav>
+
+<div class="offline" id="offline" hidden data-t="offline">You're offline. Your saved ideas still work.</div>
+
+<main class="wrap" id="main">
+ <aside id="filters">
+  <section>
+   <h2 data-t="who">Who's going?</h2>
+   <div class="chips" id="ages"></div>
+   <div class="age"><label for="exactAge" data-t="exact">Or a specific age:</label><input id="exactAge" type="number" min="0" max="110" inputmode="numeric" data-tp="agePh" placeholder="Age"></div>
+  </section>
+  <section><h2 data-t="price">Price</h2><div class="chips" id="prices"></div></section>
+  <section><h2 data-t="kinds">Kinds of fun</h2><div class="chips" id="groups"></div></section>
+  <section>
+   <h2 data-t="when">When (for events)</h2>
+   <div class="chips" id="whens"></div>
+   <div class="chips" style="margin-top:8px">
+    <button type="button" class="chip" id="limited" aria-pressed="false"><span class="dot" style="background:var(--coral)"></span><span data-t="limitedOnly">Limited time only</span></button>
+    <button type="button" class="chip" id="indoor" aria-pressed="false"><span data-t="indoorOnly">Indoors only</span></button>
+   </div>
+  </section>
+ </aside>
+
+ <div>
+  <section id="v-ideas">
+   <div class="status">
+    <div><h2 id="title">Where to?</h2><div class="meta" id="meta"></div></div>
+    <div class="tools">
+     <button class="btn filtBtn" id="filtBtn" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span data-t="filters">Filters</span></button>
+     <input id="q" type="search" data-tp="filterPh" data-ta="filterPh" placeholder="Filter by name" aria-label="Filter by name">
+     <select id="sort" data-ta="sortLbl" aria-label="Sort"><option value="near" data-t="sNear">Closest first</option><option value="cheap" data-t="sCheap">Cheapest first</option><option value="soon" data-t="sSoon">Soonest events</option><option value="az" data-t="sAz">A to Z</option></select>
+    </div>
+   </div>
+   <div id="loading" hidden><div class="bar"><i></i></div></div>
+   <div id="errors"></div>
+   <div id="spot"></div>
+   <div id="map" hidden></div>
+   <div class="list" id="list"></div>
+   <div class="row" id="moreRow" hidden>
+    <button class="btn solid" id="more" type="button" data-t="showMore">Show more</button>
+    <button class="btn" id="share" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="share">Share this list</span></button>
+    <button class="btn" id="unhide" type="button" hidden></button>
+   </div>
+   <details class="sites" id="sitesBox" hidden><summary data-t="townSites">Town websites checked</summary><ul id="sites"></ul></details>
+  </section>
+
+  <section id="v-plan" hidden>
+   <div class="planHead">
+    <h2 data-t="tPlan">Plan my day</h2>
+    <p class="meta" style="margin:0" data-t="planIntro"></p>
+    <div class="chips" id="slots"></div>
+    <div class="tools"><button class="btn hot" id="makePlan" type="button"></button><button class="btn" id="sharePlan" type="button" hidden data-t="sharePlan">Share plan</button></div>
+   </div>
+   <div id="planOut"></div>
+  </section>
+
+  <section id="v-saved" hidden>
+   <div class="status"><div><h2 data-t="tSaved">Saved</h2><div class="meta" data-t="tSavedHint"></div></div>
+    <div class="tools"><button class="btn" id="shareSaved" type="button" data-t="shareSaved">Share saved list</button></div></div>
+   <div class="list" id="savedList"></div>
+  </section>
+ </div>
+</main>
+
+<footer><div class="wrap"><p data-t="footer"></p><p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p></div></footer>
+
+<div class="iosTip" id="iosTip" hidden><span data-t="iosInstall">To install: tap Share, then Add to Home Screen.</span><button type="button" id="iosX" data-ta="close" aria-label="Close">×</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

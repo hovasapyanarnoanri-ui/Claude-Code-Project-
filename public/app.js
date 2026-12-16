@@ -1,0 +1,496 @@
+// Out & About: find things to do near any zip / postal code. No sign-in, no AI, free data.
+"use strict";
+{
+// ---------------- text (English; other languages load from i18n/<code>.json) ----------------
+const E = {
+ lang:"Language",install:"Install app",appTag:"Fun things to do near you, for any age and any budget, anywhere in the world.",
+ zipLbl:"Zip / postal code or town",zipPh:"e.g. 91405",countryLbl:"Country",anywhere:"Other / anywhere",goLbl:"How far will you go?",
+ drive:"Driving",transit:"Bus / train",bike:"Biking",walk:"Walking",find:"Find things to do",min:"{n} min",locate:"Use my location",myLocation:"your location",
+ tIdeas:"Ideas",tPlan:"Plan my day",tSaved:"Saved",offline:"You're offline. Your saved ideas still work.",
+ who:"Who's going?",exact:"Or a specific age:",agePh:"Age",price:"Price",kinds:"Kinds of fun",when:"When (for events)",limitedOnly:"Limited time only",indoorOnly:"Indoors only",
+ a_all:"Everyone",a_tod:"Little kids 0–5",a_kid:"Kids 6–12",a_teen:"Teens 13–17",a_adult:"Adults",a_senior:"Seniors",p_free:"Free",p_any:"Any price",
+ g_out:"Outdoors",g_cul:"Museums & culture",g_fun:"Games & activities",g_food:"Treats & markets",g_town:"Town events",g_night:"Nightlife & wine ({n}+)",
+ w_today:"Today",w_weekend:"This weekend",w_week:"Next 7 days",w_month:"Next 30 days",
+ v_free:"Free fun",v_little:"With little kids",v_teen:"Teen hangout",v_nightout:"Night out ({n}+)",v_date:"Date night",v_rain:"Rainy day",v_outside:"Get outside",v_season:"Only for a limited time",v_senior:"Easygoing for seniors",
+ whereTo:"Where to?",startHint:"Type a zip code above, or tap Use my location.",filters:"Filters",filterPh:"Filter by name",sortLbl:"Sort",sNear:"Closest first",sCheap:"Cheapest first",sSoon:"Soonest events",sAz:"A to Z",
+ looking:"Looking around…",countN:"{n} things to do",count1:"1 thing to do",none:"Nothing matches yet",metaLine:"Within about {m} min {mode} of {place}",
+ m_drive:"drive",m_transit:"by transit",m_bike:"bike ride",m_walk:"walk",
+ noMatch:"No matches with these filters.",noMatchHint:"Try a longer travel time, a higher price, or turn on more kinds of fun.",
+ welcome:"Ready when you are.",welcomeHint:"Type your zip code or town and pick the country, then press Find things to do. Or tap Use my location.",
+ pick:"Pick of the day",today:"Today",limited:"Limited time",allAges:"All ages",ageOnly:"{n}+ only",ageRange:"Ages {a}–{b}",agePlus:"Ages {n}+",
+ free:"Free",typical:"{p} typical",priceOnSite:"Price on site",hours:"Hours: {h}",from:"From {site}",townEvent:"{town} event",moreDates:"+ {n} more dates",onNow:"On now, through {d}",allDay:"all day",
+ map:"Map",directions:"Directions",website:"Website",eventPage:"Event page",hide:"Hide",save:"Save",saved:"Saved",unsave:"Remove from saved",
+ showMore:"Show more",showHidden:"Show {n} hidden",share:"Share this list",shareSaved:"Share saved list",sharePlan:"Share plan",
+ tSavedHint:"Tap the heart on any idea to keep it here. Saved on this device.",noSaved:"No saved ideas yet.",noSavedHint:"Tap the heart on any idea to keep it here for later.",
+ planIntro:"We'll put together a few stops close to each other, using your filters for who's going and budget.",s_morning:"Morning",s_afternoon:"Afternoon",s_evening:"Evening",s_full:"Full day",
+ makePlan:"Make my plan",newPlan:"Try another plan",noPlan:"No plan yet.",noPlanHint:"Pick a time of day and tap Make my plan.",noPlanFirst:"First find ideas near you, then come back here.",
+ planFail:"Not enough matching ideas for a plan. Try a longer travel time or fewer filters.",planTitle:"{slot} near {place}",stayFor:"About {n} min there",legTo:"{n} min {mode} to the next stop",
+ townSites:"Town websites checked",nEvents:"{n} events",noCal:"no calendar found",
+ e_notFound:"We couldn't find “{q}”. Check the code and the country, or try a town name.",e_net:"Couldn't reach the map service. Check your connection and try again.",
+ e_busy:"The places service is busy right now. Wait a few seconds and search again.",e_loc:"Location is blocked. Type a zip code instead.",
+ toastSaved:"Saved. Find it in the Saved tab.",toastRemoved:"Removed from saved",toastHidden:"Hidden. You can bring it back below the list.",toastCopied:"Copied. Paste it in a text or email.",toastNoCopy:"Couldn't copy here.",toastNight:"Nightlife & wine turned on",
+ iosInstall:"To install: tap Share, then Add to Home Screen.",close:"Close",
+ listHead:"Things to do near {place}",savedHead:"My saved outings",foundWith:"Found with Out & About",
+ footer:"Places come from OpenStreetMap and events from town websites. Travel times are estimates and prices are typical ranges, so check before you go.",
+ k_park:"Park",k_playground:"Playground",k_nature:"Nature reserve",k_garden:"Garden",k_beach:"Beach",k_viewpoint:"Viewpoint",k_dogpark:"Dog park",k_picnic:"Picnic spot",
+ k_museum:"Museum",k_gallery:"Art gallery",k_library:"Library",k_arts:"Arts centre",k_theatre:"Theatre",k_planetarium:"Planetarium",k_historic:"Historic site",k_attraction:"Attraction",
+ k_farm:"Farm animals",k_cinema:"Cinema",k_zoo:"Zoo",k_aquarium:"Aquarium",k_themepark:"Theme park",k_waterpark:"Water park",k_bowling:"Bowling",k_minigolf:"Mini golf",
+ k_trampoline:"Trampoline park",k_indoorplay:"Indoor play",k_escape:"Escape room",k_icerink:"Ice rink",k_climbing:"Climbing gym",k_swimming:"Swimming",k_arcade:"Arcade",k_horse:"Horse riding",
+ k_icecream:"Ice cream",k_market:"Market",k_foodcourt:"Food hall",k_bar:"Bar / pub",k_winebar:"Wine bar",k_nightclub:"Nightclub",k_brewery:"Brewery",k_winery:"Winery / wine tasting",k_music:"Live music",k_casino:"Casino"
+};
+const LANGS=[["en","English"],["es","Español"],["fr","Français"],["de","Deutsch"],["pt","Português"],["hy","Հայերեն"],["ru","Русский"],["zh","中文"],["ar","العربية",1]];
+let TX=E;
+const t=(k,v={})=>String(TX[k]??E[k]??k).replace(/\{(\w+)\}/g,(m,x)=>v[x]!=null?v[x]:m);
+
+// ---------------- data ----------------
+const COUNTRIES=[["us","United States"],["ca","Canada"],["mx","México"],["gb","United Kingdom"],["ie","Ireland"],["au","Australia"],["nz","New Zealand"],["am","Հայաստան / Armenia"],["fr","France"],["de","Deutschland"],["es","España"],["it","Italia"],["pt","Portugal"],["nl","Nederland"],["be","Belgique"],["ch","Schweiz"],["at","Österreich"],["se","Sverige"],["no","Norge"],["dk","Danmark"],["fi","Suomi"],["pl","Polska"],["cz","Česko"],["gr","Ελλάδα"],["ge","Georgia"],["ru","Россия"],["ua","Україна"],["tr","Türkiye"],["il","Israel"],["ae","UAE"],["sa","Saudi Arabia"],["eg","Egypt"],["in","India"],["pk","Pakistan"],["cn","中国"],["jp","日本"],["kr","대한민국"],["sg","Singapore"],["ph","Philippines"],["th","Thailand"],["vn","Việt Nam"],["id","Indonesia"],["my","Malaysia"],["br","Brasil"],["ar","Argentina"],["cl","Chile"],["co","Colombia"],["pe","Perú"],["za","South Africa"],["ng","Nigeria"],["ke","Kenya"]];
+const DRINK={us:21,kr:19,ca:19,jp:20,th:20,is:20,id:21,lk:21,eg:21,pw:21}; // everywhere else 18
+const SPEED={drive:55,transit:22,bike:15,walk:4.8},DETOUR=1.3;
+const GROUPS=[
+ {id:"out",c:"#2e9e5b",ic:'<path d="M12 3 5 14h4l-3 5h12l-3-5h4z"/><path d="M12 19v3"/>'},
+ {id:"cul",c:"#7b4ddb",ic:'<path d="M3 10 12 4l9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>'},
+ {id:"fun",c:"#e57a12",ic:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'},
+ {id:"food",c:"#c2410c",ic:'<path d="M7 11a5 5 0 0 1 10 0z"/><path d="m8 11 4 10 4-10"/>'},
+ {id:"town",c:"#0e9aa7",ic:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
+ {id:"night",c:"#d6336c",ic:'<path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M8 21h8"/>'}];
+const A="ADULT";
+// id, group, OpenStreetMap filter, min age, max age, typical price tier (0 free .. 4), indoors, usual minutes spent
+const KINDS=[
+ ["park","out",'["leisure"="park"]',0,120,0,0,60],["playground","out",'["leisure"="playground"]',1,12,0,0,45],["nature","out",'["leisure"="nature_reserve"]',0,120,0,0,90],
+ ["garden","out",'["leisure"="garden"]["access"!="private"]',0,120,0,0,45],["beach","out",'["natural"="beach"]',0,120,0,0,120],["viewpoint","out",'["tourism"="viewpoint"]',0,120,0,0,20],
+ ["dogpark","out",'["leisure"="dog_park"]',0,120,0,0,40],["picnic","out",'["tourism"="picnic_site"]',0,120,0,0,60],
+ ["museum","cul",'["tourism"="museum"]',4,120,2,1,90],["gallery","cul",'["tourism"="gallery"]',8,120,1,1,45],["library","cul",'["amenity"="library"]',0,120,0,1,45],
+ ["arts","cul",'["amenity"="arts_centre"]',6,120,2,1,90],["theatre","cul",'["amenity"="theatre"]',8,120,3,1,150],["planetarium","cul",'["amenity"="planetarium"]',5,120,2,1,75],
+ ["historic","cul",'["historic"~"^(castle|monument|fort|ruins|monastery)$"]',6,120,1,0,45],["farm","fun",'["tourism"="attraction"]["attraction"="animal"]',0,120,1,0,60],
+ ["attraction","cul",'["tourism"="attraction"]',0,120,1,0,45],
+ ["cinema","fun",'["amenity"="cinema"]',4,120,2,1,130],["zoo","fun",'["tourism"="zoo"]',0,120,3,0,180],["aquarium","fun",'["tourism"="aquarium"]',0,120,3,1,120],
+ ["themepark","fun",'["tourism"="theme_park"]',3,120,4,0,300],["waterpark","fun",'["leisure"="water_park"]',3,120,3,0,240],["bowling","fun",'["leisure"="bowling_alley"]',5,120,2,1,90],
+ ["minigolf","fun",'["leisure"="miniature_golf"]',4,120,2,0,60],["trampoline","fun",'["leisure"="trampoline_park"]',3,17,2,1,75],["indoorplay","fun",'["leisure"="indoor_play"]',1,10,2,1,90],
+ ["escape","fun",'["leisure"="escape_game"]',12,120,3,1,75],["icerink","fun",'["leisure"="ice_rink"]',4,120,2,1,75],
+ ["climbing","fun",'["sport"="climbing"]["leisure"~"^(sports_centre|fitness_centre)$"]',6,120,3,1,90],
+ ["swimming","fun",'["leisure"~"^(sports_centre|swimming_pool)$"]["sport"="swimming"]["access"!="private"]',3,120,1,1,90],
+ ["arcade","fun",'["leisure"="amusement_arcade"]',8,120,2,1,60],["horse","fun",'["leisure"="horse_riding"]',6,120,3,0,90],
+ ["icecream","food",'["amenity"="ice_cream"]',0,120,1,1,25],["market","food",'["amenity"="marketplace"]',0,120,1,0,45],["foodcourt","food",'["amenity"="food_court"]',0,120,2,1,50],
+ ["nightclub","night",'["amenity"="nightclub"]',A,120,3,1,150],["music","night",'["amenity"="music_venue"]',A,120,2,1,120],
+ ["bar","night",'["amenity"~"^(pub|bar)$"]',A,120,2,1,90],["brewery","night",'["craft"="brewery"]',A,120,2,1,75],
+ ["winery","night",'["craft"="winery"]',A,120,2,1,90],["winery","night",'["tourism"="wine_cellar"]',A,120,2,1,90],["casino","night",'["amenity"="casino"]',A,120,3,1,120]
+].map(([id,group,filter,min,max,price,indoor,stay])=>({id,group,filter,min,max,price,indoor:!!indoor,stay,parts:[...filter.matchAll(/\["([^"]+)"(!=|=|~)"([^"]+)"\]/g)].map(m=>[m[1],m[2],m[2]==="~"?new RegExp(m[3]):m[3]])}));
+const AGES=[{id:"all",r:[0,120]},{id:"tod",r:[0,5]},{id:"kid",r:[6,12]},{id:"teen",r:[13,17]},{id:"adult",r:[18,64]},{id:"senior",r:[65,120]}];
+const PRICES=[{id:0,k:"p_free"},{id:1,l:"$"},{id:2,l:"$$"},{id:3,l:"$$$"},{id:4,k:"p_any"}];
+const WHENS=["today","weekend","week","month"],SLOTS=["morning","afternoon","evening","full"];
+const DEF_GROUPS=["out","cul","fun","food","town"];
+const VIBES=[
+ {id:"free",set:{price:0}},{id:"little",set:{age:"tod"}},{id:"teen",set:{age:"teen"}},
+ {id:"nightout",set:{age:"adult",groups:["night","food","town"]}},{id:"date",set:{age:"adult",groups:["night","cul","fun","food","town"]}},
+ {id:"rain",set:{indoor:true}},{id:"outside",set:{groups:["out"]}},{id:"season",set:{limited:true,groups:["town"]}},{id:"senior",set:{age:"senior"}}];
+const APPLE=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2.1 0 3.5 1.1 5.2 3 1.7-1.9 3.1-3 5.2-3 3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z"/></svg>';
+const ICON=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+
+// ---------------- state ----------------
+const store={get(k,d){try{const v=localStorage.getItem("oa:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa:"+k,JSON.stringify(v))}catch{}}};
+const guessCountry=()=>{const r=(navigator.languages||[navigator.language||""]).map(l=>l.split("-")[1]).find(Boolean);const c=(r||"").toLowerCase();return COUNTRIES.some(x=>x[0]===c)?c:"us"};
+const guessLang=()=>{const n=(navigator.language||"en").toLowerCase().split("-")[0];return LANGS.some(l=>l[0]===n)?n:"en"};
+const S={zip:store.get("zip",""),country:store.get("country",guessCountry()),mode:store.get("mode","drive"),minutes:store.get("minutes",30),
+ age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),groups:store.get("groups",DEF_GROUPS),when:store.get("when","month"),
+ limited:store.get("limited",false),indoor:store.get("indoor",false),vibe:store.get("vibe",""),saved:store.get("saved",[]),hidden:store.get("hidden",[]),
+ recent:store.get("recent",[]),slot:store.get("slot","afternoon"),lang:store.get("lang",guessLang()),
+ origin:store.get("origin",null),items:store.get("items",[]),sites:store.get("sites",[]),plan:null,shown:24,sel:null,view:"ideas"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||"")?u:"";
+const drinkAge=()=>DRINK[(S.origin&&S.origin.cc)||S.country]||18;
+const locale=()=>S.lang||"en";
+const gOf=id=>GROUPS.find(g=>g.id===id)||GROUPS[2];
+
+// ---------------- small helpers ----------------
+let toastT;
+function toast(m){let el=document.querySelector(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.append(el)}el.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2600)}
+async function share(title,text){
+ if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e&&e.name==="AbortError")return}}
+ try{await navigator.clipboard.writeText(text);toast(t("toastCopied"))}catch{toast(t("toastNoCopy"))}
+}
+function km(a,b){const r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*6371*Math.asin(Math.sqrt(h))}
+const reachKm=()=>S.minutes/60*SPEED[S.mode]/DETOUR;
+const travelMin=d=>Math.max(1,Math.round(d*DETOUR/SPEED[S.mode]*60));
+async function getJSON(url,opt){const r=await fetch(url,opt);if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e}return r.json()}
+const parseLocal=d=>d?new Date(/T/.test(d)?d:d+"T00:00:00"):null;
+const minAge=k=>k.min===A?drinkAge():k.min;
+
+// ---------------- text on the page ----------------
+async function loadLang(code){
+ if(code==="en"){TX=E;return}
+ try{const j=await getJSON(`i18n/${code}.json`);TX={...E,...j}}catch{TX=E}
+}
+function applyText(){
+ const rtl=(LANGS.find(l=>l[0]===S.lang)||[])[2];
+ document.documentElement.lang=S.lang;document.documentElement.dir=rtl?"rtl":"ltr";
+ for(const el of document.querySelectorAll("[data-t]"))el.textContent=t(el.dataset.t);
+ for(const el of document.querySelectorAll("[data-tp]"))el.placeholder=t(el.dataset.tp);
+ for(const el of document.querySelectorAll("[data-ta]"))el.setAttribute("aria-label",t(el.dataset.ta));
+ let names=null;try{names=new Intl.DisplayNames([S.lang],{type:"region"})}catch{}
+ for(const o of $("country").options){if(!o.value){o.textContent=t("anywhere");continue}const c=COUNTRIES.find(x=>x[0]===o.value);let n=c[1];try{n=names?.of(o.value.toUpperCase())||n}catch{}o.textContent=n}
+ showMins();drawAll();drawRecent();render();renderPlan();renderSaved();
+}
+
+// ---------------- controls ----------------
+$("lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${esc(n)}</option>`).join("");
+$("country").innerHTML=COUNTRIES.map(([c,n])=>`<option value="${c}">${esc(n)}</option>`).join("")+`<option value="">Other / anywhere</option>`;
+$("lang").value=S.lang;$("country").value=S.country;$("zip").value=S.zip;$("mode").value=S.mode;$("minutes").value=S.minutes;$("exactAge").value=S.exact;
+function showMins(){$("minsOut").textContent=t("min",{n:$("minutes").value})}
+$("minutes").addEventListener("input",showMins);
+const draws=[];
+function chips(el,opts,label,isOn,onClick,after=()=>{clearVibe();render()}){
+ const draw=()=>{$(el).innerHTML=opts.map(o=>`<button type="button" class="chip" data-id="${o.id}" aria-pressed="${isOn(o.id)}">${o.c?`<span class="dot" style="background:${o.c}"></span>`:""}${esc(label(o))}</button>`).join("")};
+ $(el).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;onClick(opts.find(x=>String(x.id)===b.dataset.id).id);draw();after()});
+ draws.push(draw);return draw;
+}
+function nightOn(){if(!S.groups.includes("night")){S.groups=[...S.groups,"night"];store.set("groups",S.groups);drawGroups();toast(t("toastNight"))}}
+chips("ages",AGES,o=>t("a_"+o.id),id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","");if(id==="adult")nightOn()});
+chips("prices",PRICES,o=>o.k?t(o.k):o.l,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
+const drawGroups=chips("groups",GROUPS,o=>t("g_"+o.id,{n:drinkAge()}),id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups)});
+chips("whens",WHENS.map(id=>({id})),o=>t("w_"+o.id),id=>S.when===id,id=>{S.when=id;store.set("when",id)});
+chips("slots",SLOTS.map(id=>({id})),o=>t("s_"+o.id),id=>S.slot===id,id=>{S.slot=id;store.set("slot",id)},()=>{});
+function toggles(){$("limited").setAttribute("aria-pressed",String(S.limited));$("indoor").setAttribute("aria-pressed",String(S.indoor))}
+$("limited").addEventListener("click",()=>{S.limited=!S.limited;store.set("limited",S.limited);toggles();clearVibe();render()});
+$("indoor").addEventListener("click",()=>{S.indoor=!S.indoor;store.set("indoor",S.indoor);toggles();clearVibe();render()});
+$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);if(+S.exact>=drinkAge())nightOn();drawAll();render()});
+$("q").addEventListener("input",()=>{S.shown=24;render()});
+$("sort").addEventListener("change",render);
+$("more").addEventListener("click",()=>{S.shown+=24;render()});
+$("filtBtn").addEventListener("click",()=>{const o=$("filters").classList.toggle("open");$("filtBtn").setAttribute("aria-expanded",String(o));if(o)$("filters").scrollIntoView({behavior:"smooth",block:"start"})});
+function drawVibes(){$("vibes").innerHTML=VIBES.map(v=>`<button type="button" class="vibe" data-id="${v.id}" aria-pressed="${S.vibe===v.id}">${esc(t("v_"+v.id,{n:drinkAge()}))}</button>`).join("")}
+function drawAll(){draws.forEach(d=>d());toggles();drawVibes()}
+function clearVibe(){if(S.vibe){S.vibe="";store.set("vibe","");drawVibes()}}
+$("vibes").addEventListener("click",e=>{
+ const b=e.target.closest(".vibe");if(!b)return;
+ const v=VIBES.find(x=>x.id===b.dataset.id),on=S.vibe!==v.id;
+ // every mood starts from the normal filters, then changes a few
+ Object.assign(S,{price:4,age:"all",exact:"",groups:[...DEF_GROUPS],limited:false,indoor:false,vibe:""});
+ if(on){const s=v.set;S.vibe=v.id;if(s.price!=null)S.price=s.price;if(s.age)S.age=s.age;if(s.groups)S.groups=[...s.groups];if(s.limited)S.limited=true;if(s.indoor)S.indoor=true}
+ $("exactAge").value="";["price","age","exact","groups","limited","indoor","vibe"].forEach(k=>store.set(k,S[k]));
+ S.shown=24;drawAll();render();
+ if(!S.origin&&$("zip").value.trim())$("search").requestSubmit();
+});
+function drawRecent(){
+ const r=S.recent.filter(x=>x.zip!==S.zip||x.country!==S.country).slice(0,4);
+ $("recent").innerHTML=r.map((x,n)=>`<button type="button" data-n="${n}">${esc(x.zip)}</button>`).join("");
+ $("recent").onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=r[+b.dataset.n];$("zip").value=x.zip;$("country").value=x.country;$("search").requestSubmit()};
+}
+
+// ---------------- views ----------------
+function show(v){
+ S.view=v;
+ for(const x of ["ideas","plan","saved"]){$("v-"+x).hidden=x!==v;$("t-"+x).setAttribute("aria-selected",String(x===v))}
+ $("main").classList.toggle("solo",v!=="ideas");
+ if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);
+ if(v==="saved")renderSaved();
+ if(v==="plan")renderPlan();
+ if(v==="ideas"&&map)setTimeout(()=>map.invalidateSize(),0);
+}
+document.querySelector("nav.tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)show(b.dataset.v)});
+addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["ideas","plan","saved"].includes(h)&&h!==S.view)show(h)});
+
+// ---------------- finding the place ----------------
+async function geocode(text,cc){
+ const base="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language="+encodeURIComponent(S.lang)+(cc?"&countrycodes="+cc:"");
+ let res=await getJSON(base+"&postalcode="+encodeURIComponent(text));
+ if(!res.length)res=await getJSON(base+"&q="+encodeURIComponent(text));
+ if(!res.length)return null;
+ const r=res[0],a=r.address||{};
+ const place=a.city||a.town||a.village||a.suburb||a.county||a.state||"";
+ return {lat:+r.lat,lon:+r.lon,name:[text,place].filter(Boolean).join(", "),cc:a.country_code||cc||""};
+}
+async function reverse(lat,lon){
+ try{const r=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&lat=${lat}&lon=${lon}&accept-language=${encodeURIComponent(S.lang)}`);const a=r.address||{};
+  return {name:a.city||a.town||a.village||a.suburb||t("myLocation"),cc:a.country_code||""}}catch{return {name:t("myLocation"),cc:""}}
+}
+
+// ---------------- places from OpenStreetMap ----------------
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"];
+async function places(o,radiusKm){
+ const R=Math.round(Math.min(radiusKm,40)*1000);
+ const seen=new Set(),parts=KINDS.filter(k=>{if(seen.has(k.filter))return false;seen.add(k.filter);return true}).map(k=>`nwr${k.filter}["name"](around:${R},${o.lat},${o.lon});`);
+ const q=`[out:json][timeout:45];(${parts.join("")});out center tags 1500;`;
+ let last;
+ for(const url of OVERPASS){
+  try{const j=await getJSON(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});return j.elements||[]}catch(x){last=x}
+ }
+ throw last;
+}
+function kindOf(tg){
+ for(const k of KINDS){
+  if(k.parts.every(([key,op,val])=>{const v=tg[key];return op==="="?v===val:op==="!="?v!==val:v!=null&&val.test(v)}))return k;
+ }
+ return null;
+}
+function placeItem(e){
+ const tg=e.tags||{},k=kindOf(tg);if(!k)return null;
+ const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)return null;
+ let kind=k.id;
+ if(kind==="bar"&&/wine|vino|vin\b|wein|ваин|вино|գինի|enoteca|bodega/i.test(tg.name+" "+(tg.cuisine||"")+" "+(tg.drink||"")))kind="winebar";
+ let price=k.price;if(tg.fee==="no"||tg.fee==="free")price=0;else if(tg.fee==="yes"&&price===0)price=1;
+ const site=tg.website||tg["contact:website"]||tg.url||"";
+ return {id:e.type+e.id,type:"place",name:tg["name:"+S.lang]||tg.name,kind,group:k.group,min:minAge(k),max:k.max,price,typical:!(tg.fee==="no"||tg.fee==="free"),
+  indoor:k.indoor,stay:k.stay,lat,lon,site:safeUrl(/^https?:\/\//i.test(site)?site:site?"https://"+site:""),hours:String(tg.opening_hours||"").slice(0,90),osm:`https://www.openstreetmap.org/${e.type}/${e.id}`};
+}
+
+// ---------------- town events (needs the small helper server) ----------------
+const PRICE_CAP=[0,15,40,100,Infinity];
+async function townEvents(o,radiusKm){
+ const qs=new URLSearchParams({lat:o.lat.toFixed(4),lon:o.lon.toFixed(4),km:Math.max(3,Math.min(radiusKm,40)).toFixed(1),days:30});
+ let j;try{j=await getJSON("api/city-events?"+qs)}catch{return []}
+ S.sites=(j.sites||[]).map(s=>({town:String(s.town||""),site:safeUrl(s.site),found:+s.found||0}));store.set("sites",S.sites);
+ return (j.events||[]).map((e,n)=>{
+  const exact=isFinite(e.lat)&&isFinite(e.lon);
+  const tier=e.free?0:e.price!=null?PRICE_CAP.findIndex(c=>e.price<=c):null;
+  return {id:"ev"+n+"_"+e.start,type:"event",name:String(e.title||""),kind:"town",town:String(e.town||""),group:"town",min:+e.min||0,max:+e.max||120,
+   price:tier??2,unknownPrice:tier==null,priceTxt:e.free?"":e.price?`${e.currency||""} ${e.price}`.trim():"",indoor:false,stay:90,
+   lat:exact?+e.lat:+e.townLat,lon:exact?+e.lon:+e.townLon,approx:!exact,site:safeUrl(e.url),venue:String(e.where||""),desc:String(e.desc||""),
+   date:e.start,end:e.end,allDay:!!e.allDay,limited:!!e.limited,source:String(e.source||"")};
+ }).filter(i=>i.name&&isFinite(i.lat));
+}
+
+// ---------------- search ----------------
+let busy=false;
+async function search(origin){
+ busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("title").textContent=t("looking");$("meta").textContent="";
+ try{
+  const o=origin,rk=reachKm();
+  const [pl,ev]=await Promise.all([
+   places(o,rk).then(els=>els.map(placeItem).filter(Boolean)).catch(()=>{err(t("e_busy"));return null}),
+   /^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([])]);
+  const seen=new Set();
+  const items=[...(pl||[]),...ev].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
+  if(pl||ev.length){S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}}
+  S.shown=24;S.sel=null;S.plan=null;
+ }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
+  if(innerWidth<700)document.querySelector("nav.tabs").scrollIntoView({behavior:"smooth"})}
+}
+$("search").addEventListener("submit",async e=>{
+ e.preventDefault();if(busy)return;
+ S.zip=$("zip").value.trim();S.country=$("country").value;S.mode=$("mode").value;S.minutes=+$("minutes").value;
+ ["zip","country","mode","minutes"].forEach(k=>store.set(k,S[k]));
+ if(!S.zip)return;
+ S.recent=[{zip:S.zip,country:S.country},...S.recent.filter(x=>x.zip!==S.zip||x.country!==S.country)].slice(0,6);store.set("recent",S.recent);drawRecent();
+ show("ideas");$("errors").innerHTML="";
+ let o;
+ try{busy=true;$("loading").hidden=false;$("title").textContent=t("looking");o=await geocode(S.zip,S.country)}
+ catch{busy=false;$("loading").hidden=true;render();return err(t("e_net"))}
+ busy=false;
+ if(!o){$("loading").hidden=true;render();return err(t("e_notFound",{q:S.zip}))}
+ search(o);
+});
+$("locate").addEventListener("click",()=>{
+ if(!navigator.geolocation)return err(t("e_loc"));
+ $("loading").hidden=false;
+ navigator.geolocation.getCurrentPosition(async p=>{
+  S.mode=$("mode").value;S.minutes=+$("minutes").value;
+  const o={lat:p.coords.latitude,lon:p.coords.longitude};Object.assign(o,await reverse(o.lat,o.lon));
+  if(o.cc&&COUNTRIES.some(c=>c[0]===o.cc)){S.country=o.cc;$("country").value=o.cc;store.set("country",o.cc)}
+  show("ideas");search(o);
+ },()=>{$("loading").hidden=true;err(t("e_loc"))},{timeout:15000,maximumAge:300000});
+});
+["mode","minutes"].forEach(id=>$(id).addEventListener("change",()=>{S.mode=$("mode").value;S.minutes=+$("minutes").value;store.set("mode",S.mode);store.set("minutes",S.minutes);if(S.origin&&!busy)search(S.origin)}));
+function err(m){$("errors").innerHTML=`<div class="err">${esc(m)}</div>`}
+
+// ---------------- filtering ----------------
+function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
+function range(){
+ const now=new Date(),s=new Date(now),e=new Date(now);
+ if(S.when==="today")e.setHours(23,59,59);
+ else if(S.when==="weekend"){const d=now.getDay();if(d!==6&&d!==0){s.setDate(now.getDate()+6-d);s.setHours(0,0,0)}e.setTime(s.getTime());if(s.getDay()===6)e.setDate(s.getDate()+1);e.setHours(23,59,59)}
+ else e.setDate(now.getDate()+(S.when==="week"?7:30));
+ return [s,e];
+}
+function inRange(i){if(!i.date)return true;const [a,b]=range(),st=parseLocal(i.date),en=i.end?parseLocal(i.end):new Date(st.getTime()+3*36e5);return st<=b&&en>=a}
+function isToday(i){if(!i.date)return false;const n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),b=new Date(a.getTime()+864e5),st=parseLocal(i.date),en=i.end?parseLocal(i.end):st;return st<b&&en>=a}
+const ikey=i=>(i.name+"|"+i.kind).toLowerCase();
+function visible(){
+ const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase(),hid=new Set(S.hidden);
+ let v=S.items.filter(i=>!hid.has(ikey(i))&&S.groups.includes(i.group)&&inRange(i)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!S.limited||i.limited)&&(!S.indoor||i.indoor)&&(!q||(i.name+" "+t("k_"+i.kind)).toLowerCase().includes(q)));
+ // repeating town events: keep the next one and count the rest
+ const once=new Map();
+ v=v.sort((a,b)=>(a.date||"")<(b.date||"")?-1:1).filter(i=>{if(i.type!=="event"){return true}const k=i.name.toLowerCase(),f=once.get(k);if(f){f.more++;return false}i.more=0;once.set(k,i);return true});
+ const s=$("sort").value;
+ const by={near:(a,b)=>a.km-b.km,cheap:(a,b)=>a.price-b.price||a.km-b.km,soon:(a,b)=>(a.date||"~")<(b.date||"~")?-1:(a.date||"~")>(b.date||"~")?1:a.km-b.km,az:(a,b)=>a.name.localeCompare(b.name,locale())}[s];
+ return v.sort(by);
+}
+function pickOfDay(v){
+ const day=new Date().toDateString();let best=null,bs=-1e9;
+ for(const i of v){
+  let h=0;for(const c of i.name+day)h=(h*31+c.charCodeAt(0))>>>0;
+  const s=(i.limited?3:0)+(isToday(i)?2:0)+(["zoo","aquarium","museum","themepark","planetarium","beach","nature","waterpark"].includes(i.kind)?1.5:0)+(i.site?0.5:0)-i.mins/25+(h%100)/60;
+  if(s>bs){bs=s;best=i}
+ }
+ return best;
+}
+
+// ---------------- rendering ----------------
+const ageTxt=i=>i.min>=16?t("ageOnly",{n:i.min}):i.max<=17?t("ageRange",{a:i.min,b:i.max}):i.min>0?t("agePlus",{n:i.min}):t("allAges");
+const kindLabel=i=>i.kind==="town"?t("townEvent",{town:i.town||""}).trim():t("k_"+i.kind);
+const isSaved=i=>S.saved.some(s=>ikey(s)===ikey(i));
+function priceTxt(i){
+ if(i.type==="event")return i.price===0&&!i.unknownPrice?t("free"):i.priceTxt||t("priceOnSite");
+ return i.price===0?t("free"):t("typical",{p:"$".repeat(i.price)});
+}
+function dateTxt(i){
+ if(!i.date)return "";
+ const st=parseLocal(i.date),en=i.end?parseLocal(i.end):null,now=new Date();
+ const day=d=>d.toLocaleDateString(locale(),{weekday:"short",month:"short",day:"numeric"});
+ const time=d=>d.toLocaleTimeString(locale(),{hour:"numeric",minute:"2-digit"});
+ if(en&&en.toDateString()!==st.toDateString())return st<=now?t("onNow",{d:en.toLocaleDateString(locale(),{month:"short",day:"numeric"})}):`${day(st)} – ${en.toLocaleDateString(locale(),{month:"short",day:"numeric"})}`;
+ return i.allDay?`${day(st)}, ${t("allDay")}`:`${day(st)}, ${time(st)}`;
+}
+const ll=p=>`${(+p.lat).toFixed(5)},${(+p.lon).toFixed(5)}`;
+function mapUrl(i){const q=ll(i);return APPLE?`https://maps.apple.com/?ll=${q}&q=${encodeURIComponent(i.name)}`:`https://www.google.com/maps/search/?api=1&query=${q}`}
+function dirUrl(i){const o=S.origin,m={drive:"driving",transit:"transit",bike:"bicycling",walk:"walking"}[S.mode],am={drive:"d",transit:"r",bike:"c",walk:"w"}[S.mode];
+ return APPLE?`https://maps.apple.com/?saddr=${ll(o)}&daddr=${ll(i)}&dirflg=${am}`:`https://www.google.com/maps/dir/?api=1&origin=${ll(o)}&destination=${ll(i)}&travelmode=${m}`}
+function pills(i){
+ const today=isToday(i);
+ return `${today?`<span class="pill today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="pill hot">${esc(t("limited"))}</span>`:""}<span class="pill">≈ ${esc(t("min",{n:i.mins}))} ${esc(t("m_"+S.mode))}</span><span class="pill">${i.km<10?i.km.toFixed(1):Math.round(i.km)} km</span><span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(priceTxt(i))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
+}
+function links(i){
+ return `${S.origin?`<a href="${esc(dirUrl(i))}" target="_blank" rel="noopener">${esc(t("directions"))}</a>`:`<a href="${esc(mapUrl(i))}" target="_blank" rel="noopener">${esc(t("map"))}</a>`}${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${esc(t(i.type==="event"?"eventPage":"website"))}</a>`:""}`;
+}
+function card(i,ctx="ideas"){
+ const g=gOf(i.group),sv=isSaved(i),dt=dateTxt(i);
+ return `<article class="card${i.id===S.sel?" on":""}" data-id="${esc(i.id)}">
+  <button type="button" class="heart" data-act="save" aria-pressed="${sv}" aria-label="${esc(t(sv?"unsave":"save"))}: ${esc(i.name)}">${HEART}</button>
+  <span class="kind" style="color:${g.c}">${ICON(g.ic)}${esc(kindLabel(i))}</span>
+  <h3>${esc(i.name)}</h3>
+  ${dt?`<span class="when">${esc(dt)}${i.more?` (${esc(t("moreDates",{n:i.more}))})`:""}${i.venue?" · "+esc(i.venue):""}</span>`:""}
+  ${i.desc?`<p class="desc">${esc(i.desc)}</p>`:""}
+  <div class="facts">${pills(i)}</div>
+  ${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
+  ${i.source?`<span class="meta">${esc(t("from",{site:i.source}))}</span>`:""}
+  <div class="acts">${links(i)}${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}</div>
+ </article>`;
+}
+function spotlight(i){
+ const g=gOf(i.group),dt=dateTxt(i);
+ return `<article class="spot" data-id="${esc(i.id)}">
+  <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.ic}</svg></div>
+  <div class="body"><span class="eyebrow">${esc(t("pick"))} · ${esc(kindLabel(i))}</span><h3>${esc(i.name)}</h3>
+   ${dt?`<span class="when">${esc(dt)}</span>`:""}${i.desc?`<p class="desc" style="color:#e5e4de">${esc(i.desc)}</p>`:""}
+   <div class="facts">${pills(i)}</div>${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
+   <div class="acts">${links(i)}<button type="button" class="link" data-act="save">${esc(t(isSaved(i)?"saved":"save"))}</button></div></div>
+ </article>`;
+}
+let map,layer;
+function drawMap(v,fit){
+ if(!window.L||!S.origin){$("map").hidden=true;return}
+ $("map").hidden=false;
+ if(!map){map=L.map("map",{scrollWheelZoom:false});L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);layer=L.layerGroup().addTo(map)}
+ layer.clearLayers();
+ L.circleMarker([S.origin.lat,S.origin.lon],{radius:9,color:"#1b1b1f",weight:3,fillColor:"#ffd23f",fillOpacity:1}).addTo(layer);
+ const pts=[[S.origin.lat,S.origin.lon]];
+ for(const i of v){const m=L.circleMarker([i.lat,i.lon],{radius:i.id===S.sel?10:7,color:"#fff",weight:2,fillColor:gOf(i.group).c,fillOpacity:.95});m.bindTooltip(i.name);m.on("click",()=>select(i.id));m.addTo(layer);pts.push([i.lat,i.lon])}
+ if(fit)pts.length>1?map.fitBounds(pts,{padding:[30,30],maxZoom:14}):map.setView(pts[0],12);
+ setTimeout(()=>map.invalidateSize(),0);
+}
+function select(id){S.sel=id;render();const el=document.querySelector(`[data-id="${CSS.escape(id)}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function render(fit){
+ $("c-saved").textContent=S.saved.length;
+ if(!S.origin){$("c-ideas").textContent=0;$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("moreRow").hidden=true;$("map").hidden=true;$("sitesBox").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
+ const v=visible(),pick=pickOfDay(v),rest=v.filter(i=>i!==pick),page=rest.slice(0,S.shown);
+ $("c-ideas").textContent=v.length;
+ if(!busy){$("title").textContent=v.length?(v.length===1?t("count1"):t("countN",{n:v.length})):t("none");
+  $("meta").textContent=t("metaLine",{m:S.minutes,mode:t("m_"+S.mode),place:S.origin.name||t("myLocation")})}
+ $("spot").innerHTML=pick?spotlight(pick):"";
+ $("list").innerHTML=v.length?page.map(i=>card(i)).join(""):`<div class="empty"><strong>${esc(t("noMatch"))}</strong>${esc(t("noMatchHint"))}</div>`;
+ $("moreRow").hidden=false;$("more").hidden=rest.length<=S.shown;
+ const nh=S.items.filter(i=>S.hidden.includes(ikey(i))).length;$("unhide").hidden=!nh;$("unhide").textContent=t("showHidden",{n:nh});
+ $("sitesBox").hidden=!S.sites.length;
+ $("sites").innerHTML=S.sites.map(s=>`<li>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.town||s.site)}</a>`:esc(s.town)}<span>${esc(s.found?t("nEvents",{n:s.found}):t("noCal"))}</span></li>`).join("");
+ drawMap(pick?[pick,...page]:page,fit);
+}
+function findItem(id){return S.items.find(i=>i.id===id)||S.saved.find(i=>i.id===id)}
+function onCardClick(e){
+ const b=e.target.closest("[data-act]"),el=e.target.closest("[data-id]");if(!el)return;
+ const i=findItem(el.dataset.id);if(!i)return;
+ if(!b){if(!e.target.closest("a")&&S.view==="ideas"){S.sel=i.id;render();if(map)map.panTo([i.lat,i.lon])}return}
+ if(b.dataset.act==="save"){
+  if(isSaved(i)){S.saved=S.saved.filter(s=>ikey(s)!==ikey(i));toast(t("toastRemoved"))}
+  else{S.saved=[{...i,place:S.origin?.name||""},...S.saved];toast(t("toastSaved"))}
+  store.set("saved",S.saved);render();if(S.view==="saved")renderSaved();
+ }else if(b.dataset.act==="hide"){S.hidden=[...S.hidden,ikey(i)];store.set("hidden",S.hidden);render();toast(t("toastHidden"))}
+}
+for(const id of ["list","spot","savedList"])$(id).addEventListener("click",onCardClick);
+$("unhide").addEventListener("click",()=>{const ks=new Set(S.items.map(ikey));S.hidden=S.hidden.filter(k=>!ks.has(k));store.set("hidden",S.hidden);render()});
+function asText(items){return items.map(i=>`• ${i.name} (${kindLabel(i)})${dateTxt(i)?` — ${dateTxt(i)}`:""}\n  ${mapUrl(i)}`).join("\n")}
+$("share").addEventListener("click",()=>{const v=visible().slice(0,30);if(v.length)share(t("listHead",{place:S.origin.name}),t("listHead",{place:S.origin.name})+"\n\n"+asText(v)+"\n\n"+t("foundWith")+" "+location.origin+location.pathname)});
+$("shareSaved").addEventListener("click",()=>{if(S.saved.length)share(t("savedHead"),t("savedHead")+"\n\n"+asText(S.saved)+"\n\n"+t("foundWith"))});
+function renderSaved(){
+ $("c-saved").textContent=S.saved.length;
+ $("savedList").innerHTML=S.saved.length?S.saved.map(i=>card({...i,mins:i.mins||0,km:i.km||0},"saved")).join(""):`<div class="empty"><strong>${esc(t("noSaved"))}</strong>${esc(t("noSavedHint"))}</div>`;
+}
+
+// ---------------- plan my day (no AI: nearby stops, in a sensible order) ----------------
+const TEMPLATES={
+ morning:{start:9*60,steps:[["out","fun"],["cul","fun","out"],["food"]]},
+ afternoon:{start:12*60+30,steps:[["cul","fun","town"],["out","fun"],["food"],["fun","cul","out"]]},
+ evening:{start:17*60,steps:[["food","town"],["fun","cul","town"],["night","fun"]]},
+ full:{start:9*60+30,steps:[["out","fun"],["cul","town"],["food"],["fun","out"],["cul","fun"],["food","night"]]}};
+// a timed event that starts today joins the plan only if we'd get there around its start time
+function startMin(i){if(i.type!=="event"||i.allDay)return null;const st=parseLocal(i.date);if(!isToday({date:i.date})||st.toDateString()!==new Date().toDateString())return null;return st.getHours()*60+st.getMinutes()}
+function fitsTime(i,clock,here){
+ if(i.type!=="event")return true;
+ const st=parseLocal(i.date),en=i.end?parseLocal(i.end):null,today=new Date().toDateString();
+ if(i.allDay)return true;
+ if(st.toDateString()!==today){if(!en)return false;const h=st.getHours()*60+st.getMinutes();return Math.abs(h-clock)<=90} // runs several days: at its usual time
+ const at=clock+travelMin(km(here,i)),h=startMin(i);return h>=at-15&&h<=at+90;
+}
+function makePlan(){
+ const pool=visible().filter(i=>i.type!=="event"||isToday(i));
+ const used=new Set(),stops=[];let here=S.origin,clock=TEMPLATES[S.slot].start,usedKinds=new Set();
+ const rnd=S.planSeed||0;
+ for(const groups of TEMPLATES[S.slot].steps){
+  const cands=pool.filter(i=>groups.includes(i.group)&&!used.has(i.id)&&!(i.group==="night"&&S.slot==="morning")&&fitsTime(i,clock,here));
+  if(!cands.length)continue;
+  const score=i=>km(here,i)+(usedKinds.has(i.kind)?3:0)-(i.limited?1.5:0)-(isToday(i)?1:0)+(((i.name.length*7+rnd*13)%10)/10)*(rnd?2.5:0);
+  const best=cands.sort((a,b)=>score(a)-score(b))[0];
+  const leg=stops.length?travelMin(km(here,best)):travelMin(km(S.origin,best));
+  clock=Math.max(clock+leg,startMin(best)??0);stops.push({...best,at:clock,leg});clock+=best.stay;used.add(best.id);usedKinds.add(best.kind);here=best;
+ }
+ return stops.length>=2?{slot:S.slot,stops,end:clock}:null;
+}
+const hhmm=m=>{const d=new Date();d.setHours(Math.floor(m/60),Math.round(m%60/5)*5,0,0);return d.toLocaleTimeString(locale(),{hour:"numeric",minute:"2-digit"})};
+function renderPlan(){
+ $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
+ if(!S.plan){$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t(S.origin?"noPlanHint":"noPlanFirst"))}</div>`;return}
+ const p=S.plan;
+ $("planOut").innerHTML=`<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:12px">${esc(t("planTitle",{slot:t("s_"+p.slot),place:S.origin.name}))}</h2>
+ <ol class="steps">${p.stops.map((s,n)=>`${n?`<li class="travelLeg">${esc(t("legTo",{n:s.leg,mode:t("m_"+S.mode)}))}</li>`:""}<li class="step"><time>${esc(hhmm(s.at))}</time><span class="knob"></span><div class="box"><span class="kind" style="color:${gOf(s.group).c}">${ICON(gOf(s.group).ic)}${esc(kindLabel(s))}</span><h3>${esc(s.name)}</h3><div class="facts"><span class="pill">${esc(t("stayFor",{n:s.stay}))}</span><span class="pill${s.price===0&&!s.unknownPrice?" free":""}">${esc(priceTxt(s))}</span></div>${s.hours?`<span class="meta">${esc(t("hours",{h:s.hours}))}</span>`:""}<div class="acts">${links(s)}</div></div></li>`).join("")}</ol>`;
+}
+$("makePlan").addEventListener("click",()=>{
+ if(!S.origin){renderPlan();return}
+ S.planSeed=S.plan?(S.planSeed||0)+1:0;
+ S.plan=makePlan();
+ if(!S.plan)$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t("planFail"))}</div>`;else renderPlan();
+ $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
+});
+$("sharePlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;const head=t("planTitle",{slot:t("s_"+p.slot),place:S.origin.name});
+ share(head,head+"\n\n"+p.stops.map(s=>`${hhmm(s.at)} — ${s.name} (${kindLabel(s)})\n  ${mapUrl(s)}`).join("\n")+"\n\n"+t("foundWith"))});
+
+// ---------------- install & offline ----------------
+let deferred=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
+$("install").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true});
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standalone&&!store.get("iosTipSeen",false)){$("iosTip").hidden=false}
+$("iosX").addEventListener("click",()=>{$("iosTip").hidden=true;store.set("iosTipSeen",true)});
+const net=()=>{$("offline").hidden=navigator.onLine};addEventListener("online",net);addEventListener("offline",net);net();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+// ---------------- language ----------------
+$("lang").addEventListener("change",async()=>{S.lang=$("lang").value;store.set("lang",S.lang);await loadLang(S.lang);applyText()});
+
+// ---------------- start ----------------
+(async()=>{
+ await loadLang(S.lang);applyText();
+ const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas");
+ // map library loads after this script; draw once it's ready
+ if(!window.L){const s=document.querySelector('script[src*="leaflet"]');s&&s.addEventListener("load",()=>render(true))}else render(true);
+})();
+}
