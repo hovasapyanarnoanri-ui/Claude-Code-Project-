@@ -12,6 +12,11 @@
  --bg:light-dark(#fffdf7,#14161c);--card:light-dark(#fff,#1d2029);--ink:light-dark(#1b1b1f,#f2f1ec);--soft:light-dark(#5d5d66,#a9abb5);
  --line:light-dark(#e7e3d8,#2e323d);--chip:light-dark(#f3efe3,#272b36);--sun:#ffd23f;--coral:light-dark(#d83a1f,#ff7a5c);--link:light-dark(#2457c5,#8fb3ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports not (color:light-dark(#000,#fff)){
+ :root{--bg:#fffdf7;--card:#fff;--ink:#1b1b1f;--soft:#5d5d66;--line:#e7e3d8;--chip:#f3efe3;--coral:#d83a1f;--link:#2457c5}
+ @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161c;--card:#1d2029;--ink:#f2f1ec;--soft:#a9abb5;--line:#2e323d;--chip:#272b36;--coral:#ff7a5c;--link:#8fb3ff}}
+ :root[data-theme=dark]{--bg:#14161c;--card:#1d2029;--ink:#f2f1ec;--soft:#a9abb5;--line:#2e323d;--chip:#272b36;--coral:#ff7a5c;--link:#8fb3ff}
+}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
@@ -106,9 +111,10 @@ button.link{background:none;border:0;padding:0;color:var(--link);font-weight:800
 .heart[aria-pressed=true]{color:var(--coral)}
 .heart[aria-pressed=true] svg{fill:currentColor}
 .ask{display:flex;gap:6px;margin-top:4px}
-.ask input{flex:1;height:42px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:16px}
-.ask button{height:42px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:800}
-.answer{font-size:14px;background:var(--chip);border-radius:10px;padding:8px 10px;margin:0;white-space:pre-wrap}
+.ask input{flex:1;height:44px;border:2px solid #1b1b1f;border-radius:10px;padding:0 10px;background:#fff;color:#1b1b1f;-webkit-text-fill-color:#1b1b1f;caret-color:#1b1b1f;font-size:16px}
+.ask input::placeholder{color:#6b6b73;-webkit-text-fill-color:#6b6b73}
+.ask button{height:44px;padding:0 14px;border-radius:10px;border:0;background:#d83a1f;color:#fff;font-weight:800}
+.answer{font-size:15px;background:#fff;color:#1b1b1f;border:2px solid #e7e3d8;border-radius:10px;padding:10px 12px;margin:0;white-space:pre-wrap}
 .empty{background:var(--card);border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--soft)}
 .empty strong{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
 .empty .btn{margin-top:12px}
@@ -258,12 +264,13 @@ const GROUPS=[
  {id:"fun",label:"Games & activities",c:"#e57a12",ic:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'},
  {id:"ev",label:"Events & festivals",c:"#0e9aa7",ic:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
  {id:"food",label:"Food & treats",c:"#c2410c",ic:'<path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18M16 3c-2 2-2 7 0 9v9"/>'},
- {id:"night",label:"Nightlife (adults)",c:"#d6336c",ic:'<path d="M20 15A8 8 0 1 1 9 4a7 7 0 0 0 11 11z"/>'}];
+ {id:"night",label:"Nightlife & wine (21+)",c:"#d6336c",ic:'<path d="M20 15A8 8 0 1 1 9 4a7 7 0 0 0 11 11z"/>'}];
 const VIBES=[
  {id:"free",label:"Free fun",set:{price:0},focus:"things that cost nothing"},
  {id:"little",label:"With little kids",set:{age:"tod"},focus:"great for toddlers and small kids, stroller friendly, with restrooms"},
  {id:"teen",label:"Teen hangout",set:{age:"teen"},focus:"things teenagers actually think are cool"},
- {id:"date",label:"Date night",set:{age:"adult",addGroup:"night"},focus:"a romantic or fun date for two adults, evenings included"},
+ {id:"nightout",label:"Night out (21+)",set:{age:"adult",addGroup:"night"},focus:"adult nightlife: wine bars, wineries and wine tastings, nightclubs and dance clubs, cocktail lounges, rooftop bars, breweries, comedy clubs and live music venues. Mostly nightlife, very few daytime places"},
+ {id:"date",label:"Date night",set:{age:"adult",addGroup:"night"},focus:"a romantic or fun date for two adults: wine bars, cozy cocktail lounges, dinner spots, live music, plus a few evening activities"},
  {id:"rain",label:"Rainy day",set:{},focus:"indoor things to do when it's raining or cold"},
  {id:"outside",label:"Get outside",set:{groups:["out"]},focus:"fresh air: parks, trails, beaches, gardens, viewpoints"},
  {id:"season",label:"Only for a limited time",set:{limited:true},focus:"seasonal and limited-time things happening now: holiday events, festivals, pop-ups, traveling exhibits"},
@@ -302,14 +309,15 @@ function chips(el,opts,isOn,onClick,after=render){
  $(el).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;onClick(opts.find(x=>String(x.id)===b.dataset.id).id);draw();after()});
  draw();return draw;
 }
-const drawAges=chips("ages",AGES,id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","")});
+const drawAges=chips("ages",AGES,id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","");if(id==="adult")nightOn()});
+function nightOn(){if(!S.groups.includes("night")){S.groups=[...S.groups,"night"];store.set("groups",S.groups);drawGroups&&drawGroups();toast("Nightlife & wine turned on")}}
 const drawPrices=chips("prices",PRICES,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
 const drawGroups=chips("groups",GROUPS,id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups)});
 chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.res&&S.res.when!==id)toast("Press Find things to do to update events for this time.")});
 chips("slots",SLOTS,id=>S.slot===id,id=>{S.slot=id;store.set("slot",id)},()=>{});
 const drawLimited=()=>$("limited").setAttribute("aria-pressed",String(S.limited));drawLimited();
 $("limited").addEventListener("click",()=>{S.limited=!S.limited;store.set("limited",S.limited);drawLimited();render()});
-$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);drawAges();render()});
+$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);if(+S.exact>=21)nightOn();drawAges();render()});
 $("q").addEventListener("input",render);
 $("sort").addEventListener("change",render);
 $("filtBtn").addEventListener("click",()=>{const o=$("filters").classList.toggle("open");$("filtBtn").setAttribute("aria-expanded",String(o))});
@@ -384,6 +392,7 @@ const whenTxt=()=>({today:"today",weekend:"this coming weekend",week:"the next 7
 const vibeTxt=()=>{const v=VIBES.find(x=>x.id===S.vibe);return v?`\nMood the person picked: ${v.label}. Focus on ${v.focus}.`:""};
 
 const ITEM_FORMAT=()=>`{"name":"...","group":"out|cul|fun|ev|food|night","kind":"e.g. Park, Museum, Farmers market, Ice cream","event":true or false,"when":"for events when it runs, e.g. Saturdays 8am-1pm or Late Nov to early Jan; for places usual hours or empty","today":true if open or happening today (${today()}),"limited":true only for seasonal, festival, pop-up or traveling-exhibit things,"pick":true for exactly one best overall idea for today, else false,"minutes":one-way ${MODE_LONG[S.mode]} minutes from the location as an integer,"tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, local currency),"price":"e.g. Free or About $12 adults","minAge":youngest suitable age (21 or 18 for bars as local law says),"maxAge":oldest suitable age or 120,"why":"one short, vivid sentence on why it's fun","tip":"one short insider tip (best time, parking, what to bring)","address":"street or neighborhood and town","url":"official https website if sure, else empty"}`;
+function adultOnly(){const [lo]=ageRange();return lo>=18}
 function basePrompt(){
  return `You are a warm, well-traveled local guide. Suggest things to do near this location.
 
@@ -397,7 +406,7 @@ Never invent places, events or web addresses. If you're unsure an event happens 
 function searchPrompt(){
  return basePrompt()+`
 
-Give 24 real, specific suggestions that you're confident exist near there. Mix places to go (parks, playgrounds, trails, beaches, museums, libraries, zoos, aquariums, bowling, mini golf, trampoline parks, cinemas), local food treats (ice cream, bakeries, food halls, markets), regular events (farmers markets, library storytimes, free museum days) and seasonal or limited-time things in this time window (holiday lights, festivals, ice rinks, traveling exhibits).${S.vibe?" Lean strongly toward the mood above.":` Cover every age group and budget, with at least 7 free options and 3 adult nightlife options.`}
+Give 24 real, specific suggestions that you're confident exist near there. Mix places to go (parks, playgrounds, trails, beaches, museums, libraries, zoos, aquariums, bowling, mini golf, trampoline parks, cinemas), local food treats (ice cream, bakeries, food halls, markets), regular events (farmers markets, library storytimes, free museum days) and seasonal or limited-time things in this time window (holiday lights, festivals, ice rinks, traveling exhibits).${S.vibe?" Lean strongly toward the mood above.":` ${adultOnly()?"The people going are adults, so give at least 8 nightlife ideas: wine bars, wineries or wine tastings, nightclubs or dance clubs, cocktail lounges, breweries, comedy and live music, plus grown-up daytime ideas. Skip playgrounds and kids' activities.":"Cover every age group and budget, with at least 7 free options and 5 adult nightlife ideas (include a wine bar or winery, a nightclub, a cocktail lounge, and live music or comedy)."}`}
 
 FORMAT. Reply with JSON Lines only: one complete JSON object per line, no other text, no code fences, no list brackets.
 Line 1: {"area":"the town/area you understood, with state/country"}
