@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Out &amp; About</title>
-<meta name="claude:search" content="A finder for things to do near any zip or postal code in the world. Pick a mood like date night or rainy day, set travel time, ages and budget, and get idea cards with a pick of the day, plus a one-tap planner that builds a timed day out, a saved list, and a way to ask questions about any place. Sunshine-yellow header with a small illustrated town, rounded chips. Like a local events guide, weekend planner or things-to-do app.">
+<meta name="claude:search" content="A finder for things to do near any zip or postal code in the world, in 28 languages. Pick a mood like date night or rainy day, set travel time, ages and budget, and get idea cards with a pick of the day, a one-tap planner for a timed day out, a saved list, and Sunny, a friendly sun-faced AI chat helper. Sunshine-yellow header with a small illustrated town. Like a local events guide, weekend planner or travel assistant.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap">
 <style>
@@ -18,8 +18,8 @@
  :root[data-theme=dark]{--bg:#14161c;--card:#1d2029;--ink:#f2f1ec;--soft:#a9abb5;--line:#2e323d;--chip:#272b36;--coral:#ff7a5c;--link:#8fb3ff}
 }
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,"Noto Sans","Noto Sans Armenian",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
 a{color:var(--link)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -28,15 +28,17 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* header */
-header{background:var(--sun);color:#1b1b1f;position:relative;overflow:hidden}
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:20px;align-items:end;padding-top:24px}
+header{background:var(--sun);color:#1b1b1f}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:20px;align-items:end;padding-top:18px}
+.bar0{display:flex;justify-content:flex-end;padding-top:12px}
+.langSel{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
+.langSel select{height:40px;border:2px solid #1b1b1f;border-radius:10px;padding:0 8px;background:#fff;color:#1b1b1f;font-size:15px}
 header h1{font-size:clamp(38px,7vw,60px)}
-.tag{margin:8px 0 16px;font-size:18px;max-width:46ch}
+.tag{margin:8px 0 16px;font-size:18px;max-width:48ch}
 .town{width:100%;height:auto;display:block;margin-bottom:-2px}
-form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) auto;gap:10px;align-items:end;padding-bottom:14px}
+form.search{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.5fr) auto;gap:10px;align-items:end;padding-bottom:14px}
 .lbl{display:block;font-size:13px;font-weight:800;margin-bottom:4px}
-form input,form select{width:100%;height:50px;border:2px solid #1b1b1f;border-radius:14px;padding:0 12px;background:#fff;color:#1b1b1f;font-size:16px}
+.search input,.search select{width:100%;height:50px;border:2px solid #1b1b1f;border-radius:14px;padding:0 12px;background:#fff;color:#1b1b1f;font-size:16px}
 .travel{display:flex;gap:8px;align-items:center}
 .travel select{flex:0 0 45%}
 .mins{display:flex;align-items:center;gap:8px;flex:1}
@@ -45,19 +47,18 @@ form input,form select{width:100%;height:50px;border:2px solid #1b1b1f;border-ra
 .go{height:50px;padding:0 24px;border:0;border-radius:14px;background:#1b1b1f;color:#fff;font-weight:800;display:inline-flex;align-items:center;gap:8px;justify-content:center}
 .go:disabled{opacity:.6;cursor:wait}
 .vibes{display:flex;gap:8px;overflow-x:auto;padding:4px 0 18px;scrollbar-width:none}
-.vibe{flex:none;border:2px solid #1b1b1f;background:#fff8d6;color:#1b1b1f;border-radius:999px;padding:8px 14px;min-height:44px;font-weight:800;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.vibe{flex:none;border:2px solid #1b1b1f;background:#fff8d6;color:#1b1b1f;border-radius:999px;padding:8px 14px;min-height:44px;font-weight:800;font-size:14px}
 .vibe[aria-pressed=true]{background:#1b1b1f;color:#ffd23f}
 .recent{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;padding-bottom:14px;margin-top:-6px}
 .recent button{background:none;border:0;padding:6px 2px;text-decoration:underline;font-weight:700;color:#1b1b1f;min-height:36px}
 
-/* tabs */
 nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
 nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
 .tab{border:0;background:none;padding:14px 14px 12px;font-weight:800;font-size:15px;border-bottom:4px solid transparent;display:inline-flex;gap:6px;align-items:center;min-height:48px;white-space:nowrap}
 .tab[aria-selected=true]{border-color:var(--coral);color:var(--coral)}
 .count{background:var(--chip);color:var(--ink);border-radius:999px;font-size:12px;padding:1px 8px}
 
-main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:26px;padding-top:22px;padding-bottom:40px}
+main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:26px;padding-top:22px;padding-bottom:110px}
 main.solo{grid-template-columns:minmax(0,1fr)}
 main.solo aside{display:none}
 aside section{margin-bottom:18px}
@@ -68,8 +69,6 @@ aside h2{font-size:19px;margin-bottom:8px}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .age{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
 .age input{width:84px;height:44px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
-.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
-.btn.filtBtn{display:none}
 
 .status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px}
 .status h2{font-size:clamp(26px,3.6vw,36px)}
@@ -80,23 +79,24 @@ aside h2{font-size:19px;margin-bottom:8px}
 .btn.solid{background:var(--ink);color:var(--bg)}
 .btn.hot{background:var(--coral);border-color:var(--coral);color:#fff}
 .btn:disabled{opacity:.55;cursor:wait}
+.btn.filtBtn{display:none}
 
-/* spotlight */
 .spot{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);background:#1b1b1f;color:#fff;border-radius:22px;overflow:hidden;margin-bottom:16px}
-.spot .art{background:var(--coral);display:grid;place-items:center;padding:16px}
+.spot .art{background:#d83a1f;display:grid;place-items:center;padding:16px}
 .spot .art svg{width:100%;max-width:140px;height:auto}
 .spot .body{padding:18px 20px;display:flex;flex-direction:column;gap:8px}
 .spot .eyebrow{font-weight:800;color:#ffd23f;font-size:14px}
 .spot h3{font-size:clamp(24px,3vw,32px)}
 .spot p{margin:0;color:#e5e4de}
-.spot .acts a{color:#ffd23f}
+.spot .acts a,.spot .acts button.link{color:#ffd23f}
 .spot .pill{background:#33343b;color:#fff}
+.spot .pill.today{background:#ffd23f;color:#1b1b1f}.spot .pill.free{background:#d8f5e3;color:#145c34}
 
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:7px;position:relative}
 .card.new{animation:pop .35s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.card h3{font-size:19px;overflow-wrap:anywhere;padding-right:44px}
+.card h3{font-size:19px;overflow-wrap:anywhere;padding-inline-end:44px}
 .kind{font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px}
 .when{font-size:14px;font-weight:800;color:var(--coral)}
 .why{font-size:14px;margin:0}
@@ -106,40 +106,60 @@ aside h2{font-size:19px;margin-bottom:8px}
 .acts{display:flex;gap:4px 14px;flex-wrap:wrap;margin-top:auto;padding-top:2px;font-size:14px;font-weight:800;align-items:center}
 .acts a,.acts button.link{display:inline-flex;align-items:center;min-height:40px;gap:4px}
 button.link{background:none;border:0;padding:0;color:var(--link);font-weight:800;font-size:14px}
-.heart{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--soft)}
+.heart{position:absolute;top:10px;inset-inline-end:10px;width:44px;height:44px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--soft)}
 .heart svg{width:24px;height:24px}
 .heart[aria-pressed=true]{color:var(--coral)}
 .heart[aria-pressed=true] svg{fill:currentColor}
-.ask{display:flex;gap:6px;margin-top:4px}
-.ask input{flex:1;height:44px;border:2px solid #1b1b1f;border-radius:10px;padding:0 10px;background:#fff;color:#1b1b1f;-webkit-text-fill-color:#1b1b1f;caret-color:#1b1b1f;font-size:16px}
-.ask input::placeholder{color:#6b6b73;-webkit-text-fill-color:#6b6b73}
-.ask button{height:44px;padding:0 14px;border-radius:10px;border:0;background:#d83a1f;color:#fff;font-weight:800}
-.answer{font-size:15px;background:#fff;color:#1b1b1f;border:2px solid #e7e3d8;border-radius:10px;padding:10px 12px;margin:0;white-space:pre-wrap}
 .empty{background:var(--card);border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--soft)}
 .empty strong{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
-.empty .btn{margin-top:12px}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0 8px}
 .bar i{display:block;height:100%;width:0;background:var(--coral);transition:width .4s}
 .err{background:#ffe3dc;color:#7a1d08;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px}
-.note{border-left:4px solid var(--sun);padding:6px 12px;margin:0 0 14px;font-size:14px;color:var(--soft)}
+.note{border-inline-start:4px solid var(--sun);padding:6px 12px;margin:0 0 14px;font-size:14px;color:var(--soft)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:800;z-index:20;font-size:14px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:800;z-index:40;font-size:14px;max-width:90vw;text-align:center}
 
-/* plan */
 .planHead{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px;display:grid;gap:12px}
 .planHead h2{font-size:clamp(26px,3.6vw,36px)}
 .steps{list-style:none;margin:0;padding:0;position:relative}
-.steps::before{content:"";position:absolute;left:83px;top:8px;bottom:8px;width:3px;background:var(--line);border-radius:2px}
+.steps::before{content:"";position:absolute;inset-inline-start:83px;top:8px;bottom:8px;width:3px;background:var(--line);border-radius:2px}
 .step{display:grid;grid-template-columns:64px 24px minmax(0,1fr);gap:10px;padding:8px 0}
-.step time{font-weight:800;font-size:14px;text-align:right;padding-top:12px;white-space:nowrap}
-.step .knob{width:20px;height:20px;border-radius:50%;background:var(--coral);border:4px solid var(--bg);margin:12px 0 0 0;position:relative;z-index:1}
+.step time{font-weight:800;font-size:14px;text-align:end;padding-top:12px;white-space:nowrap}
+.step .knob{width:20px;height:20px;border-radius:50%;background:var(--coral);border:4px solid var(--bg);margin-top:12px;position:relative;z-index:1}
 .step .box{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:5px}
 .step h3{font-size:19px}
 .step p{margin:0;font-size:14px}
 .tip{color:var(--soft)}
 .total{font-weight:800;margin-top:6px}
 
-footer{border-top:2px solid var(--line);padding:18px 0 28px;font-size:13px;color:var(--soft)}
+/* Sunny chat */
+.sunnyBtn{position:fixed;inset-inline-end:18px;bottom:18px;z-index:30;display:inline-flex;align-items:center;gap:10px;height:60px;padding:0 20px 0 8px;border-radius:999px;border:3px solid #1b1b1f;background:#ffd23f;color:#1b1b1f;font-weight:800;font-size:16px;box-shadow:0 6px 18px rgb(0 0 0 / .25)}
+.sunnyBtn svg{width:44px;height:44px}
+.chat{position:fixed;inset-inline-end:18px;bottom:18px;z-index:35;width:min(400px,calc(100vw - 24px));height:min(620px,calc(100dvh - 36px));display:flex;flex-direction:column;background:var(--card);border:3px solid #1b1b1f;border-radius:22px;overflow:hidden;box-shadow:0 12px 40px rgb(0 0 0 / .3)}
+.chatHead{background:#ffd23f;color:#1b1b1f;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px}
+.chatHead svg.face{width:46px;height:46px;flex:none}
+.chatHead h2{font-size:22px}
+.chatHead .sub{font-size:13px;font-weight:700}
+.chatHead .x{margin-inline-start:auto;display:flex;gap:2px}
+.chatHead .x button{width:44px;height:44px;border:0;border-radius:12px;background:none;color:#1b1b1f;display:grid;place-items:center}
+.chatHead .x button:hover{background:#ffe680}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 13px;border-radius:16px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.bot{background:var(--chip);color:var(--ink);align-self:flex-start;border-end-start-radius:4px}
+.msg.me{background:#1b1b1f;color:#fff;align-self:flex-end;border-end-end-radius:4px}
+.msg.bad{background:#ffe3dc;color:#7a1d08;align-self:flex-start}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 8px}
+.quick button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:40px;font-size:13px;font-weight:800}
+.aboutChip{margin:0 14px 8px;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;background:#fff8d6;color:#1b1b1f;border:2px solid #1b1b1f;border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;font-weight:800}
+.aboutChip button{border:0;background:none;width:32px;height:32px;border-radius:50%;color:#1b1b1f;font-size:18px;line-height:1}
+.chatForm{display:flex;gap:8px;padding:10px 12px 12px;border-top:2px solid var(--line)}
+.chatForm input{flex:1;height:48px;border:2px solid #1b1b1f;border-radius:14px;padding:0 12px;background:#fff;color:#1b1b1f;-webkit-text-fill-color:#1b1b1f;caret-color:#1b1b1f;font-size:16px}
+.chatForm input::placeholder{color:#6b6b73;-webkit-text-fill-color:#6b6b73}
+.chatForm button{height:48px;padding:0 16px;border:0;border-radius:14px;background:#d83a1f;color:#fff;font-weight:800}
+.chatForm button:disabled{opacity:.6}
+.powered{font-size:11px;color:var(--soft);text-align:center;padding:0 0 8px}
+
+footer{border-top:2px solid var(--line);padding:18px 0 100px;font-size:13px;color:var(--soft)}
 
 @media(max-width:900px){
  main{grid-template-columns:minmax(0,1fr)}
@@ -149,17 +169,22 @@ footer{border-top:2px solid var(--line);padding:18px 0 28px;font-size:13px;color
  .top{grid-template-columns:minmax(0,1fr)}
  .town{max-width:360px;justify-self:end;margin-top:-10px}
 }
-@media(max-width:700px){form{grid-template-columns:minmax(0,1fr)}.spot{grid-template-columns:minmax(0,1fr)}.spot .art{padding:10px}.spot .art svg{max-width:90px}.town{display:none}}
+@media(max-width:700px){
+ form.search{grid-template-columns:minmax(0,1fr)}.spot{grid-template-columns:minmax(0,1fr)}.spot .art{padding:10px}.spot .art svg{max-width:90px}.town{display:none}
+ .chat{inset-inline-end:0;bottom:0;width:100vw;height:88dvh;border-radius:22px 22px 0 0;border-bottom:0}
+ .sunnyBtn{height:56px;padding-inline-end:16px}
+}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}.card.new{animation:none}}
 </style>
 </head>
 <body>
 <header>
  <div class="wrap">
+  <div class="bar0"><label class="langSel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span data-t="lang">Language</span><select id="lang"></select></label></div>
   <div class="top">
    <div>
     <h1>Out &amp; About</h1>
-    <p class="tag">Find fun things to do near you, for any age and any budget, anywhere in the world. Then let Claude plan your day.</p>
+    <p class="tag" data-t="tagline">Find fun things to do near you, for any age and any budget, anywhere in the world. Sunny, your AI helper, can even plan your day.</p>
    </div>
    <svg class="town" viewBox="0 0 380 150" role="img" aria-label="A small town with a ferris wheel, trees and houses under the sun">
     <circle cx="320" cy="38" r="22" fill="#ff8a1f"/>
@@ -173,161 +198,238 @@ footer{border-top:2px solid var(--line);padding:18px 0 28px;font-size:13px;color
     <line x1="0" y1="149" x2="380" y2="149" stroke="#1b1b1f" stroke-width="3"/>
    </svg>
   </div>
-  <form id="search">
-   <div><label class="lbl" for="zip">Zip / postal code (add the country)</label><input id="zip" placeholder="e.g. 91405, USA" autocomplete="postal-code" required></div>
-   <div><span class="lbl">How far will you go?</span>
+  <form class="search" id="search">
+   <div><label class="lbl" for="zip" data-t="zipLbl">Zip / postal code (add the country)</label><input id="zip" data-tp="zipPh" placeholder="e.g. 91405, USA" autocomplete="postal-code" required></div>
+   <div><span class="lbl" data-t="goLbl">How far will you go?</span>
     <div class="travel">
-     <select id="mode" aria-label="Travel mode"><option value="drive">Driving</option><option value="transit">Bus / train</option><option value="bike">Biking</option><option value="walk">Walking</option></select>
-     <div class="mins"><input type="range" id="minutes" min="5" max="90" step="5" value="30" aria-label="Minutes of travel"><output id="minsOut">30 min</output></div>
+     <select id="mode" data-ta="goLbl" aria-label="How far will you go?"><option value="drive" data-t="drive">Driving</option><option value="transit" data-t="transit">Bus / train</option><option value="bike" data-t="bike">Biking</option><option value="walk" data-t="walk">Walking</option></select>
+     <div class="mins"><input type="range" id="minutes" min="5" max="90" step="5" value="30" data-ta="goLbl" aria-label="How far will you go?"><output id="minsOut">30 min</output></div>
     </div>
    </div>
-   <button class="go" id="go" type="submit"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find things to do</button>
+   <button class="go" id="go" type="submit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span data-t="find">Find things to do</span></button>
   </form>
   <div class="recent" id="recent" hidden></div>
-  <div class="vibes" id="vibes" aria-label="Moods"></div>
+  <div class="vibes" id="vibes"></div>
  </div>
 </header>
 
-<nav class="tabs" aria-label="Views"><div class="wrap" role="tablist">
- <button class="tab" role="tab" id="t-ideas" data-v="ideas">Ideas <span class="count" id="c-ideas">0</span></button>
- <button class="tab" role="tab" id="t-plan" data-v="plan">Plan my day</button>
- <button class="tab" role="tab" id="t-saved" data-v="saved">Saved <span class="count" id="c-saved">0</span></button>
+<nav class="tabs"><div class="wrap" role="tablist">
+ <button class="tab" role="tab" id="t-ideas" data-v="ideas"><span data-t="tIdeas">Ideas</span> <span class="count" id="c-ideas">0</span></button>
+ <button class="tab" role="tab" id="t-plan" data-v="plan"><span data-t="tPlan">Plan my day</span></button>
+ <button class="tab" role="tab" id="t-saved" data-v="saved"><span data-t="tSaved">Saved</span> <span class="count" id="c-saved">0</span></button>
 </div></nav>
 
 <main class="wrap" id="main">
  <aside id="filters">
   <section>
-   <h2>Who's going?</h2>
+   <h2 data-t="who">Who's going?</h2>
    <div class="chips" id="ages"></div>
-   <div class="age"><label for="exactAge">Or a specific age:</label><input id="exactAge" type="number" min="0" max="110" inputmode="numeric" placeholder="Age"></div>
+   <div class="age"><label for="exactAge" data-t="exact">Or a specific age:</label><input id="exactAge" type="number" min="0" max="110" inputmode="numeric" data-tp="agePh" placeholder="Age"></div>
   </section>
-  <section><h2>Price</h2><div class="chips" id="prices"></div></section>
-  <section><h2>Kinds of fun</h2><div class="chips" id="groups"></div></section>
+  <section><h2 data-t="price">Price</h2><div class="chips" id="prices"></div></section>
+  <section><h2 data-t="kinds">Kinds of fun</h2><div class="chips" id="groups"></div></section>
   <section>
-   <h2>When</h2>
+   <h2 data-t="when">When</h2>
    <div class="chips" id="whens"></div>
-   <div class="chips" style="margin-top:8px"><button type="button" class="chip" id="limited" aria-pressed="false"><span class="dot" style="background:var(--coral)"></span>Limited time only</button></div>
+   <div class="chips" style="margin-top:8px"><button type="button" class="chip" id="limited" aria-pressed="false"><span class="dot" style="background:var(--coral)"></span><span data-t="limitedOnly">Limited time only</span></button></div>
   </section>
  </aside>
 
  <div>
-  <!-- ideas -->
   <section id="v-ideas">
    <div class="status">
     <div><h2 id="title">Where to?</h2><div class="meta" id="meta">Type a zip code above, or tap a mood to start.</div></div>
     <div class="tools">
-     <button class="btn filtBtn" id="filtBtn" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters</button>
-     <input id="q" type="search" placeholder="Filter by name" aria-label="Filter by name">
-     <select id="sort" aria-label="Sort"><option value="near">Closest first</option><option value="cheap">Cheapest first</option><option value="az">A to Z</option></select>
+     <button class="btn filtBtn" id="filtBtn" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span data-t="filters">Filters</span></button>
+     <input id="q" type="search" data-tp="filterPh" data-ta="filterPh" placeholder="Filter by name" aria-label="Filter by name">
+     <select id="sort" data-ta="sortLbl" aria-label="Sort"><option value="near" data-t="sNear">Closest first</option><option value="cheap" data-t="sCheap">Cheapest first</option><option value="az" data-t="sAz">A to Z</option></select>
     </div>
    </div>
    <div id="loading" hidden><div class="bar"><i id="barFill"></i></div><div class="meta" id="loadTxt"></div></div>
    <div id="errors"></div>
    <div id="spot"></div>
-   <p class="note" id="note" hidden></p>
+   <p class="note" id="note" hidden data-t="note"></p>
    <div class="list" id="list"></div>
    <div class="row" id="moreRow" hidden>
-    <button class="btn solid" id="more" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>More ideas</button>
-    <button class="btn" id="copyIdeas" type="button">Copy this list</button>
+    <button class="btn solid" id="more" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-t="more">More ideas</span></button>
+    <button class="btn" id="copyIdeas" type="button" data-t="copyList">Copy this list</button>
     <button class="btn" id="unhide" type="button" hidden></button>
    </div>
   </section>
 
-  <!-- plan -->
   <section id="v-plan" hidden>
    <div class="planHead">
-    <h2>Plan my day</h2>
-    <p class="meta" style="margin:0">Claude builds a timed outing from your ideas, using your filters for who's going and budget.</p>
+    <h2 data-t="tPlan">Plan my day</h2>
+    <p class="meta" style="margin:0" data-t="planIntro"></p>
     <div class="chips" id="slots"></div>
-    <div class="tools"><button class="btn hot" id="makePlan" type="button">Make my plan</button><button class="btn" id="copyPlan" type="button" hidden>Copy plan</button></div>
+    <div class="tools"><button class="btn hot" id="makePlan" type="button"></button><button class="btn" id="copyPlan" type="button" hidden data-t="copyPlan">Copy plan</button></div>
    </div>
    <div id="planErr"></div>
    <div id="planOut"></div>
   </section>
 
-  <!-- saved -->
   <section id="v-saved" hidden>
-   <div class="status"><div><h2>Saved</h2><div class="meta">Tap the heart on any idea to keep it here. Saved on this device.</div></div>
-    <div class="tools"><button class="btn" id="copySaved" type="button">Copy saved list</button></div></div>
+   <div class="status"><div><h2 data-t="tSaved">Saved</h2><div class="meta" data-t="tSavedHint"></div></div>
+    <div class="tools"><button class="btn" id="copySaved" type="button" data-t="copySaved">Copy saved list</button></div></div>
    <div class="list" id="savedList"></div>
   </section>
  </div>
 </main>
 
-<footer><div class="wrap">Ideas come from Claude's own knowledge, not a live listing, so hours, prices and dates can change. Use "Check details" before you go. Travel times are estimates.</div></footer>
+<footer><div class="wrap" data-t="footer"></div></footer>
+
+<button class="sunnyBtn" id="sunnyBtn" type="button" aria-haspopup="dialog">
+ <svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b1b1f" stroke-width="3" stroke-linecap="round"><path d="M32 3v7M32 54v7M3 32h7M54 32h7M11.5 11.5l5 5M47.5 47.5l5 5M52.5 11.5l-5 5M16.5 47.5l-5 5"/></g><circle cx="32" cy="32" r="17" fill="#ff8a1f" stroke="#1b1b1f" stroke-width="3"/><circle cx="26" cy="29" r="2.6" fill="#1b1b1f"/><circle cx="38" cy="29" r="2.6" fill="#1b1b1f"/><path d="M25 37c4 4 10 4 14 0" fill="none" stroke="#1b1b1f" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="35" r="2.5" fill="#d83a1f" opacity=".6"/><circle cx="42" cy="35" r="2.5" fill="#d83a1f" opacity=".6"/></svg>
+ <span data-t="askSunny">Ask Sunny</span>
+</button>
+<div class="chat" id="chat" role="dialog" aria-labelledby="chatTitle" hidden>
+ <div class="chatHead">
+  <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1b1b1f" stroke-width="3" stroke-linecap="round"><path d="M32 3v7M32 54v7M3 32h7M54 32h7M11.5 11.5l5 5M47.5 47.5l5 5M52.5 11.5l-5 5M16.5 47.5l-5 5"/></g><circle cx="32" cy="32" r="17" fill="#ff8a1f" stroke="#1b1b1f" stroke-width="3"/><circle cx="26" cy="29" r="2.6" fill="#1b1b1f"/><circle cx="38" cy="29" r="2.6" fill="#1b1b1f"/><path d="M25 37c4 4 10 4 14 0" fill="none" stroke="#1b1b1f" stroke-width="3" stroke-linecap="round"/></svg>
+  <div><h2 id="chatTitle">Sunny</h2><div class="sub" data-t="chatSub">Your outing helper</div></div>
+  <div class="x">
+   <button type="button" id="chatClear" data-ta="clear" aria-label="Clear chat" title="Clear chat"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+   <button type="button" id="chatClose" data-ta="close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+ </div>
+ <div class="msgs" id="msgs" aria-live="polite"></div>
+ <div class="quick" id="quick"></div>
+ <div class="aboutChip" id="aboutChip" hidden><span id="aboutTxt"></span><button type="button" id="aboutX" data-ta="close" aria-label="Close">×</button></div>
+ <form class="chatForm" id="chatForm"><input id="chatIn" autocomplete="off" data-tp="chatPh" data-ta="chatPh" placeholder="Ask Sunny anything…" aria-label="Ask Sunny anything…"><button type="submit" id="chatSend" data-t="send">Send</button></form>
+ <div class="powered" data-t="powered">AI helper powered by Claude</div>
+</div>
 
 <script>
 {
+// ---------- languages ----------
+const LANGS=[["en","English","English"],["es","Español","Spanish"],["fr","Français","French"],["de","Deutsch","German"],["it","Italiano","Italian"],["pt","Português","Portuguese"],["nl","Nederlands","Dutch"],["pl","Polski","Polish"],["sv","Svenska","Swedish"],["el","Ελληνικά","Greek"],["hy","Հայերեն","Armenian"],["ru","Русский","Russian"],["uk","Українська","Ukrainian"],["tr","Türkçe","Turkish"],["ar","العربية","Arabic",1],["fa","فارسی","Persian",1],["he","עברית","Hebrew",1],["ur","اردو","Urdu",1],["hi","हिन्दी","Hindi"],["bn","বাংলা","Bengali"],["zh","中文","Chinese (Simplified)"],["ja","日本語","Japanese"],["ko","한국어","Korean"],["vi","Tiếng Việt","Vietnamese"],["th","ไทย","Thai"],["id","Bahasa Indonesia","Indonesian"],["fil","Filipino","Filipino"],["sw","Kiswahili","Swahili"]];
+const E={
+ lang:"Language",tagline:"Find fun things to do near you, for any age and any budget, anywhere in the world. Sunny, your AI helper, can even plan your day.",
+ zipLbl:"Zip / postal code (add the country)",zipPh:"e.g. 91405, USA",goLbl:"How far will you go?",drive:"Driving",transit:"Bus / train",bike:"Biking",walk:"Walking",find:"Find things to do",min:"{n} min",recent:"Recent:",
+ tIdeas:"Ideas",tPlan:"Plan my day",tSaved:"Saved",who:"Who's going?",exact:"Or a specific age:",agePh:"Age",price:"Price",kinds:"Kinds of fun",when:"When",limitedOnly:"Limited time only",
+ a_all:"Everyone",a_tod:"Little kids 0–5",a_kid:"Kids 6–12",a_teen:"Teens 13–17",a_adult:"Adults",a_senior:"Seniors",p_free:"Free",p_any:"Any price",
+ g_out:"Outdoors",g_cul:"Museums & culture",g_fun:"Games & activities",g_ev:"Events & festivals",g_food:"Food & treats",g_night:"Nightlife & wine ({n}+)",
+ w_today:"Today",w_weekend:"This weekend",w_week:"Next 7 days",w_month:"Next 30 days",
+ v_free:"Free fun",v_little:"With little kids",v_teen:"Teen hangout",v_nightout:"Night out ({n}+)",v_date:"Date night",v_rain:"Rainy day",v_outside:"Get outside",v_season:"Only for a limited time",v_gems:"Hidden gems",v_senior:"Easygoing for seniors",
+ whereTo:"Where to?",startHint:"Type a zip code above, or tap a mood to start.",filters:"Filters",filterPh:"Filter by name",sortLbl:"Sort",sNear:"Closest first",sCheap:"Cheapest first",sAz:"A to Z",
+ looking:"Looking around…",ready:"Getting ready…",picking:"Sunny is picking spots near {zip}… {s} s",foundN:"Found {n} of about 24 ideas…",findingMore:"Finding more ideas…",foundMore:"Found {n} more…",
+ more:"More ideas",copyList:"Copy this list",showHidden:"Show {n} hidden",countN:"{n} things to do",count1:"1 thing to do",none:"Nothing matches yet",
+ metaLine:"Near {area}, within about {m} min {mode}. Found {date}.",m_drive:"drive",m_transit:"by transit",m_bike:"bike ride",m_walk:"walk",
+ note:"Ideas come from Sunny's AI knowledge, not a live calendar. Dates and prices can change, so check before you go.",
+ noMatch:"No matches with these filters.",noMatchHint:"Try a higher price, another age group, or turn on more kinds of fun.",
+ welcome:"Ready when you are.",welcomeHint:"Type your zip code and country above, like “91405, USA”, then press Find things to do. Or tap a mood like Date night or Rainy day.",
+ pick:"Pick of the day",today:"Today",openToday:"Open today",limited:"Limited time",allAges:"All ages",ageOnly:"{n}+ only",ageRange:"Ages {a}–{b}",agePlus:"Ages {n}+",free:"Free",tip:"Tip:",
+ map:"Map",website:"Website",check:"Check details",askSunny:"Ask Sunny",hide:"Hide",save:"Save",saveIt:"Save it",saved:"Saved",unsave:"Remove from saved",
+ tSavedHint:"Tap the heart on any idea to keep it here. Saved on this device.",copySaved:"Copy saved list",noSaved:"No saved ideas yet.",noSavedHint:"Tap the heart on any idea to keep it here for later.",
+ planIntro:"Sunny builds a timed outing from your ideas, using your filters for who's going and budget.",s_morning:"Morning",s_afternoon:"Afternoon",s_evening:"Evening",s_full:"Full day",
+ makePlan:"Make my plan",newPlan:"Make a new plan",copyPlan:"Copy plan",noPlan:"No plan yet.",noPlanHint:"Pick a time of day above and tap Make my plan.",noPlanFirst:"First find ideas near you, then come back here.",
+ planning:"Sunny is planning your outing…",total:"Estimated total: {t}",bring:"Bring: {t}",dayOut:"Your day out",
+ footer:"Ideas come from Sunny, an AI helper powered by Claude, not a live listing, so hours, prices and dates can change. Use “Check details” before you go. Travel times are estimates.",
+ chatSub:"Your outing helper",chatHi:"Hi, I'm Sunny! Ask me anything about things to do near you: plans for tonight, a rainy-day idea, where to eat after the park…",
+ chatPh:"Ask Sunny anything…",send:"Send",clear:"Clear chat",close:"Close",about:"About: {name}",thinking:"Thinking…",powered:"AI helper powered by Claude",
+ q1:"What should we do tonight?",q2:"Ideas for a rainy day?",q3:"Something free this weekend?",q4:"Is this good for kids?",q5:"Where can we eat nearby?",
+ e_rate:"Too many requests in a row. Wait a minute and try again.",e_grant:"Sunny needs your OK. Try again and choose Allow.",e_unavail:"Sunny can't connect here. Open this page on claude.ai or in the Claude app while signed in.",
+ e_generic:"Something went wrong. Please try again.",e_none:"No suggestions came back for that. Try again, or add the city name, e.g. “91405 Van Nuys, CA”.",
+ e_early:"Sunny stopped early, so some ideas may be missing. Tap More ideas to get more.",e_noMore:"No new ideas came back. Try a longer travel time or another mood.",e_plan:"The plan didn't come through. Please try again.",e_zipFirst:"Type your zip code at the top first.",
+ toastCopied:"Copied. Paste it in a text or email.",toastNoCopy:"Couldn't copy here.",toastSaved:"Saved. Find it in the Saved tab.",toastRemoved:"Removed from saved",toastHidden:"Hidden. You can bring it back below the list.",
+ toastMore:"Added {n} more ideas",toastMood:"Mood cleared",toastZip:"Type your zip code, then press Find.",toastNight:"Nightlife & wine turned on",toastWhen:"Press Find things to do to update events for this time.",nothingSaved:"Nothing saved yet",
+ translating:"Translating the page…",transFail:"Couldn't translate right now, so the page stays in English.",foundWith:"Found with Out & About",plannedWith:"Planned with Out & About",listHead:"Things to do near {area}",savedHead:"My saved outings",totalLbl:"Total:",bringLbl:"Bring:"
+};
+const I18N_V=1;
+const store={get(k,d){try{const v=localStorage.getItem("oa2:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa2:"+k,JSON.stringify(v))}catch{}}};
+let L=E;
+const t=(k,v={})=>String(L[k]??E[k]??k).replace(/\{(\w+)\}/g,(m,x)=>v[x]!=null?v[x]:m);
+
+// ---------- data ----------
 const GROUPS=[
- {id:"out",label:"Outdoors",c:"#2e9e5b",ic:'<path d="M12 3 5 14h4l-3 5h12l-3-5h4z"/><path d="M12 19v3"/>'},
- {id:"cul",label:"Museums & culture",c:"#7b4ddb",ic:'<path d="M3 10 12 4l9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>'},
- {id:"fun",label:"Games & activities",c:"#e57a12",ic:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'},
- {id:"ev",label:"Events & festivals",c:"#0e9aa7",ic:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
- {id:"food",label:"Food & treats",c:"#c2410c",ic:'<path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18M16 3c-2 2-2 7 0 9v9"/>'},
- {id:"night",label:"Nightlife & wine (21+)",c:"#d6336c",ic:'<path d="M20 15A8 8 0 1 1 9 4a7 7 0 0 0 11 11z"/>'}];
+ {id:"out",c:"#2e9e5b",ic:'<path d="M12 3 5 14h4l-3 5h12l-3-5h4z"/><path d="M12 19v3"/>'},
+ {id:"cul",c:"#7b4ddb",ic:'<path d="M3 10 12 4l9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>'},
+ {id:"fun",c:"#e57a12",ic:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'},
+ {id:"ev",c:"#0e9aa7",ic:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'},
+ {id:"food",c:"#c2410c",ic:'<path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18M16 3c-2 2-2 7 0 9v9"/>'},
+ {id:"night",c:"#d6336c",ic:'<path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M8 21h8"/>'}];
 const VIBES=[
- {id:"free",label:"Free fun",set:{price:0},focus:"things that cost nothing"},
- {id:"little",label:"With little kids",set:{age:"tod"},focus:"great for toddlers and small kids, stroller friendly, with restrooms"},
- {id:"teen",label:"Teen hangout",set:{age:"teen"},focus:"things teenagers actually think are cool"},
- {id:"nightout",label:"Night out (21+)",set:{age:"adult",addGroup:"night"},focus:"adult nightlife: wine bars, wineries and wine tastings, nightclubs and dance clubs, cocktail lounges, rooftop bars, breweries, comedy clubs and live music venues. Mostly nightlife, very few daytime places"},
- {id:"date",label:"Date night",set:{age:"adult",addGroup:"night"},focus:"a romantic or fun date for two adults: wine bars, cozy cocktail lounges, dinner spots, live music, plus a few evening activities"},
- {id:"rain",label:"Rainy day",set:{},focus:"indoor things to do when it's raining or cold"},
- {id:"outside",label:"Get outside",set:{groups:["out"]},focus:"fresh air: parks, trails, beaches, gardens, viewpoints"},
- {id:"season",label:"Only for a limited time",set:{limited:true},focus:"seasonal and limited-time things happening now: holiday events, festivals, pop-ups, traveling exhibits"},
- {id:"gems",label:"Hidden gems",set:{},focus:"lesser-known local favorites that tourists miss"},
- {id:"senior",label:"Easygoing for seniors",set:{age:"senior"},focus:"relaxed, accessible outings with seating and easy walking"}];
-const AGES=[{id:"all",label:"Everyone",r:[0,120]},{id:"tod",label:"Little kids 0–5",r:[0,5]},{id:"kid",label:"Kids 6–12",r:[6,12]},{id:"teen",label:"Teens 13–17",r:[13,17]},{id:"adult",label:"Adults",r:[18,64]},{id:"senior",label:"Seniors",r:[65,120]}];
-const PRICES=[{id:0,label:"Free"},{id:1,label:"$"},{id:2,label:"$$"},{id:3,label:"$$$"},{id:4,label:"Any price"}];
-const WHENS=[{id:"today",label:"Today"},{id:"weekend",label:"This weekend"},{id:"week",label:"Next 7 days"},{id:"month",label:"Next 30 days"}];
-const SLOTS=[{id:"morning",label:"Morning"},{id:"afternoon",label:"Afternoon"},{id:"evening",label:"Evening"},{id:"full",label:"Full day"}];
-const MODE={drive:"drive",transit:"by transit",bike:"bike ride",walk:"walk"};
+ {id:"free",set:{price:0},focus:"things that cost nothing"},
+ {id:"little",set:{age:"tod"},focus:"great for toddlers and small kids, stroller friendly, with restrooms"},
+ {id:"teen",set:{age:"teen"},focus:"things teenagers actually think are cool"},
+ {id:"nightout",set:{age:"adult",addGroup:"night"},focus:"adult nightlife: wine bars, wineries and wine tastings, nightclubs and dance clubs, cocktail lounges, rooftop bars, breweries, comedy clubs and live music venues. Mostly nightlife, very few daytime places"},
+ {id:"date",set:{age:"adult",addGroup:"night"},focus:"a romantic or fun date for two adults: wine bars, cozy cocktail lounges, dinner spots, live music, plus a few evening activities"},
+ {id:"rain",set:{},focus:"indoor things to do when it's raining or cold"},
+ {id:"outside",set:{groups:["out"]},focus:"fresh air: parks, trails, beaches, gardens, viewpoints"},
+ {id:"season",set:{limited:true},focus:"seasonal and limited-time things happening now: holiday events, festivals, pop-ups, traveling exhibits"},
+ {id:"gems",set:{},focus:"lesser-known local favorites that tourists miss"},
+ {id:"senior",set:{age:"senior"},focus:"relaxed, accessible outings with seating and easy walking"}];
+const AGES=[{id:"all",r:[0,120]},{id:"tod",r:[0,5]},{id:"kid",r:[6,12]},{id:"teen",r:[13,17]},{id:"adult",r:[18,64]},{id:"senior",r:[65,120]}];
+const PRICES=[{id:0,k:"p_free"},{id:1,l:"$"},{id:2,l:"$$"},{id:3,l:"$$$"},{id:4,k:"p_any"}];
+const WHENS=["today","weekend","week","month"];
+const SLOTS=["morning","afternoon","evening","full"];
 const MODE_LONG={drive:"driving",transit:"by bus or train",bike:"biking",walk:"walking"};
 const ICON=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.8 5c2.1 0 3.5 1.1 5.2 3 1.7-1.9 3.1-3 5.2-3 3.5 0 5.6 3.4 4.3 6.7C19.5 16.4 12 21 12 21z"/></svg>';
+const APPLE=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
-const store={get(k,d){try{const v=localStorage.getItem("oa2:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa2:"+k,JSON.stringify(v))}catch{}}};
+const guessLang=()=>{const n=(navigator.language||"en").toLowerCase().split("-")[0];return LANGS.some(l=>l[0]===n)?n:"en"};
 const S={zip:store.get("zip",""),mode:store.get("mode","drive"),minutes:store.get("minutes",30),age:store.get("age","all"),exact:store.get("exact",""),price:store.get("price",4),
  groups:store.get("groups",["out","cul","fun","ev","food"]),when:store.get("when","week"),limited:store.get("limited",false),res:store.get("res",null),
- vibe:store.get("vibe",""),saved:store.get("saved",[]),hidden:store.get("hidden",[]),recent:store.get("recent",[]),slot:store.get("slot","afternoon"),plan:store.get("plan",null),view:"ideas"};
+ vibe:store.get("vibe",""),saved:store.get("saved",[]),hidden:store.get("hidden",[]),recent:store.get("recent",[]),slot:store.get("slot","afternoon"),plan:store.get("plan",null),
+ lang:store.get("lang",null),chat:store.get("chat",[]),about:null,view:"ideas"};
 if(!store.get("v3",false)){if(!S.groups.includes("food"))S.groups.push("food");store.set("groups",S.groups);store.set("v3",true)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||"")?u:"";
 const key=i=>(i.name+"|"+(i.address||"")).toLowerCase();
+const langInfo=()=>LANGS.find(l=>l[0]===(S.lang||"en"))||LANGS[0];
+const locale=()=>S.lang==="fil"?"fil-PH":S.lang||"en";
+function drinkAge(){
+ const d=+(S.res&&S.res.drinkAge);if(d>=16&&d<=25)return d;
+ if(/\b(usa?|united states|america)\b/i.test(S.zip)||/^\d{5}(-\d{4})?$/.test(S.zip.trim()))return 21;
+ return /-US$/i.test(navigator.language||"")?21:18;
+}
 
 // ---------- toast & clipboard ----------
 let toastT;
-function toast(m){let t=document.querySelector(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.append(t)}t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2200)}
-async function copy(text){try{await navigator.clipboard.writeText(text);toast("Copied. Paste it in a text or email.")}catch{toast("Couldn't copy here. Try again from the page itself.")}}
+function toast(m){let el=document.querySelector(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.append(el)}el.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2400)}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast(t("toastCopied"))}catch{toast(t("toastNoCopy"))}}
+
+// ---------- static text ----------
+function applyText(){
+ const li=langInfo();
+ document.documentElement.lang=li[0];document.documentElement.dir=li[3]?"rtl":"ltr";
+ for(const el of document.querySelectorAll("[data-t]"))el.textContent=t(el.dataset.t);
+ for(const el of document.querySelectorAll("[data-tp]"))el.placeholder=t(el.dataset.tp);
+ for(const el of document.querySelectorAll("[data-ta]")){el.setAttribute("aria-label",t(el.dataset.ta));if(el.title)el.title=t(el.dataset.ta)}
+ showMins();drawAll();drawRecent();render();renderPlan();renderSaved();drawChat();
+}
 
 // ---------- controls ----------
+$("lang").innerHTML=LANGS.map(([c,n])=>`<option value="${c}">${esc(n)}</option>`).join("");
 $("zip").value=S.zip;$("mode").value=S.mode;$("minutes").value=S.minutes;$("exactAge").value=S.exact;
-const showMins=()=>{$("minsOut").textContent=$("minutes").value+" min"};showMins();
+function showMins(){$("minsOut").textContent=t("min",{n:$("minutes").value})}
 $("minutes").addEventListener("input",showMins);
-function chips(el,opts,isOn,onClick,after=render){
- const draw=()=>{$(el).innerHTML=opts.map(o=>`<button type="button" class="chip" data-id="${o.id}" aria-pressed="${isOn(o.id)}">${o.c?`<span class="dot" style="background:${o.c}"></span>`:""}${esc(o.label)}</button>`).join("")};
+const draws=[];
+function chips(el,opts,label,isOn,onClick,after=render){
+ const draw=()=>{$(el).innerHTML=opts.map(o=>`<button type="button" class="chip" data-id="${o.id}" aria-pressed="${isOn(o.id)}">${o.c?`<span class="dot" style="background:${o.c}"></span>`:""}${esc(label(o))}</button>`).join("")};
  $(el).addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;onClick(opts.find(x=>String(x.id)===b.dataset.id).id);draw();after()});
- draw();return draw;
+ draws.push(draw);return draw;
 }
-const drawAges=chips("ages",AGES,id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","");if(id==="adult")nightOn()});
-function nightOn(){if(!S.groups.includes("night")){S.groups=[...S.groups,"night"];store.set("groups",S.groups);drawGroups&&drawGroups();toast("Nightlife & wine turned on")}}
-const drawPrices=chips("prices",PRICES,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
-const drawGroups=chips("groups",GROUPS,id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups)});
-chips("whens",WHENS,id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.res&&S.res.when!==id)toast("Press Find things to do to update events for this time.")});
-chips("slots",SLOTS,id=>S.slot===id,id=>{S.slot=id;store.set("slot",id)},()=>{});
-const drawLimited=()=>$("limited").setAttribute("aria-pressed",String(S.limited));drawLimited();
+const drawAges=chips("ages",AGES,o=>t("a_"+o.id),id=>S.age===id&&S.exact==="",id=>{S.age=id;S.exact="";$("exactAge").value="";store.set("age",id);store.set("exact","");if(id==="adult")nightOn()});
+const drawPrices=chips("prices",PRICES,o=>o.k?t(o.k):o.l,id=>S.price===id,id=>{S.price=id;store.set("price",id)});
+const drawGroups=chips("groups",GROUPS,o=>t("g_"+o.id,{n:drinkAge()}),id=>S.groups.includes(id),id=>{S.groups=S.groups.includes(id)?S.groups.filter(g=>g!==id):[...S.groups,id];store.set("groups",S.groups)});
+chips("whens",WHENS.map(id=>({id})),o=>t("w_"+o.id),id=>S.when===id,id=>{S.when=id;store.set("when",id);if(S.res&&S.res.when!==id)toast(t("toastWhen"))});
+chips("slots",SLOTS.map(id=>({id})),o=>t("s_"+o.id),id=>S.slot===id,id=>{S.slot=id;store.set("slot",id)},()=>{});
+function nightOn(){if(!S.groups.includes("night")){S.groups=[...S.groups,"night"];store.set("groups",S.groups);drawGroups();toast(t("toastNight"))}}
+const drawLimited=()=>$("limited").setAttribute("aria-pressed",String(S.limited));
 $("limited").addEventListener("click",()=>{S.limited=!S.limited;store.set("limited",S.limited);drawLimited();render()});
-$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);if(+S.exact>=21)nightOn();drawAges();render()});
+$("exactAge").addEventListener("input",()=>{S.exact=$("exactAge").value;store.set("exact",S.exact);if(+S.exact>=drinkAge())nightOn();drawAges();render()});
 $("q").addEventListener("input",render);
 $("sort").addEventListener("change",render);
 $("filtBtn").addEventListener("click",()=>{const o=$("filters").classList.toggle("open");$("filtBtn").setAttribute("aria-expanded",String(o))});
 
-function drawVibes(){$("vibes").innerHTML=VIBES.map(v=>`<button type="button" class="vibe" data-id="${v.id}" aria-pressed="${S.vibe===v.id}">${esc(v.label)}</button>`).join("")}
-drawVibes();
+function drawVibes(){$("vibes").innerHTML=VIBES.map(v=>`<button type="button" class="vibe" data-id="${v.id}" aria-pressed="${S.vibe===v.id}">${esc(t("v_"+v.id,{n:drinkAge()}))}</button>`).join("")}
+function drawAll(){draws.forEach(d=>d());drawLimited();drawVibes()}
 $("vibes").addEventListener("click",e=>{
  const b=e.target.closest(".vibe");if(!b)return;
  const v=VIBES.find(x=>x.id===b.dataset.id);
- if(S.vibe===v.id){S.vibe="";store.set("vibe","");drawVibes();toast("Mood cleared");return}
+ if(S.vibe===v.id){S.vibe="";store.set("vibe","");drawVibes();toast(t("toastMood"));return}
  S.vibe=v.id;store.set("vibe",v.id);
  const s=v.set;
  if(s.price!=null)S.price=s.price;
@@ -336,16 +438,14 @@ $("vibes").addEventListener("click",e=>{
  if(s.addGroup&&!S.groups.includes(s.addGroup))S.groups=[...S.groups,s.addGroup];
  S.limited=!!s.limited;
  ["price","age","groups","limited"].forEach(k=>store.set(k,S[k]));store.set("exact","");
- drawVibes();drawAges();drawPrices();drawGroups();drawLimited();
- if($("zip").value.trim())$("search").requestSubmit();else{$("zip").focus();toast("Type your zip code, then press Find.")}
+ drawAll();
+ if($("zip").value.trim())$("search").requestSubmit();else{$("zip").focus();toast(t("toastZip"))}
 });
-
 function drawRecent(){
  const r=S.recent.filter(z=>z!==S.zip);
  $("recent").hidden=!r.length;
- $("recent").innerHTML=r.length?`<span>Recent:</span>`+r.map(z=>`<button type="button" data-z="${esc(z)}">${esc(z)}</button>`).join(""):"";
+ $("recent").innerHTML=r.length?`<span>${esc(t("recent"))}</span>`+r.map(z=>`<button type="button" data-z="${esc(z)}">${esc(z)}</button>`).join(""):"";
 }
-drawRecent();
 $("recent").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("zip").value=b.dataset.z;$("search").requestSubmit()});
 
 // ---------- views ----------
@@ -360,7 +460,7 @@ function show(v){
 document.querySelector("nav.tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)show(b.dataset.v)});
 addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["ideas","plan","saved"].includes(h)&&h!==S.view)show(h)});
 
-// ---------- talking to Claude ----------
+// ---------- the AI ----------
 let sampleP=null;
 function getSample(){
  if(!sampleP)sampleP=(typeof claude!=="undefined"&&claude.use)?Promise.race([claude.use("sample"),new Promise(r=>setTimeout(()=>r(null),60000))]).catch(()=>null):Promise.resolve(null);
@@ -378,30 +478,29 @@ function objects(text){
  }
  return found;
 }
-function failMsg(x){
- const code=x&&x.code;
- return code==="rate_limited"?"Too many requests in a row. Wait a minute and try again.":code==="not_granted"?"This page needs your OK to use Claude. Try again and choose Allow.":code==="unavailable"?"This page can't reach Claude here. Open it on claude.ai or in the Claude app while signed in.":"Something went wrong"+(x&&x.message?` (${String(x.message).slice(0,120)})`:"")+". Please try again.";
-}
-async function ask(prompt,onText,opts={}){
+function failMsg(x){const c=x&&x.code;return t(c==="rate_limited"?"e_rate":c==="not_granted"?"e_grant":c==="unavailable"?"e_unavail":"e_generic")}
+async function ask(input,onText,opts={}){
  const sample=await getSample();
  if(!sample)throw {code:"unavailable"};
- return sample(prompt,{modelTier:"default",...opts,onText:onText?({text})=>onText(text):undefined});
+ return sample(input,{modelTier:"default",...opts,onText:onText?({text})=>onText(text):undefined});
 }
 function today(){return new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}
 const whenTxt=()=>({today:"today",weekend:"this coming weekend",week:"the next 7 days",month:"the next 30 days"}[S.when]);
-const vibeTxt=()=>{const v=VIBES.find(x=>x.id===S.vibe);return v?`\nMood the person picked: ${v.label}. Focus on ${v.focus}.`:""};
+const vibeTxt=()=>{const v=VIBES.find(x=>x.id===S.vibe);return v?`\nMood the person picked: focus on ${v.focus}.`:""};
+const langLine=()=>S.lang&&S.lang!=="en"?`\nLANGUAGE: write every text value (area, kind, when, why, tip, price, what, title, summary, total, bring) in ${langInfo()[2]}. Keep place names as they are known locally. JSON keys and the group codes stay in English.`:"";
+function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
+const adultOnly=()=>ageRange()[0]>=18;
 
-const ITEM_FORMAT=()=>`{"name":"...","group":"out|cul|fun|ev|food|night","kind":"e.g. Park, Museum, Farmers market, Ice cream","event":true or false,"when":"for events when it runs, e.g. Saturdays 8am-1pm or Late Nov to early Jan; for places usual hours or empty","today":true if open or happening today (${today()}),"limited":true only for seasonal, festival, pop-up or traveling-exhibit things,"pick":true for exactly one best overall idea for today, else false,"minutes":one-way ${MODE_LONG[S.mode]} minutes from the location as an integer,"tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, local currency),"price":"e.g. Free or About $12 adults","minAge":youngest suitable age (21 or 18 for bars as local law says),"maxAge":oldest suitable age or 120,"why":"one short, vivid sentence on why it's fun","tip":"one short insider tip (best time, parking, what to bring)","address":"street or neighborhood and town","url":"official https website if sure, else empty"}`;
-function adultOnly(){const [lo]=ageRange();return lo>=18}
+const ITEM_FORMAT=()=>`{"name":"...","group":"out|cul|fun|ev|food|night","kind":"e.g. Park, Museum, Farmers market, Wine bar","event":true or false,"when":"for events when it runs, e.g. Saturdays 8am-1pm or Late Nov to early Jan; for places usual hours or empty","today":true if open or happening today (${today()}),"limited":true only for seasonal, festival, pop-up or traveling-exhibit things,"pick":true for exactly one best overall idea for today, else false,"minutes":one-way ${MODE_LONG[S.mode]} minutes from the location as an integer,"tier":0 free, 1 under 15, 2 under 40, 3 under 100, 4 more (per person, in US dollars or the same value in local currency),"price":"short price in LOCAL currency, e.g. Free or About €12","minAge":youngest suitable age (the local legal drinking age for bars and clubs),"maxAge":oldest suitable age or 120,"why":"one short, vivid sentence on why it's fun","tip":"one short insider tip (best time, parking, what to bring)","address":"street or neighborhood and town","url":"official https website if sure, else empty"}`;
 function basePrompt(){
- return `You are a warm, well-traveled local guide. Suggest things to do near this location.
+ return `You are Sunny, a warm, well-traveled local guide. Suggest things to do near this location.
 
-Location (zip/postal code, maybe with a country): ${JSON.stringify(S.zip)}
+Location (zip/postal code or town, maybe with a country): ${JSON.stringify(S.zip)}
 Today is ${today()}.
 Travel limit: at most ${S.minutes} minutes ${MODE_LONG[S.mode]} from that location.
 Time window for events: ${whenTxt()}.${vibeTxt()}
 
-Never invent places, events or web addresses. If you're unsure an event happens this year, leave it out or say "usually" in "when".`;
+Never invent places, events or web addresses. If you're unsure an event happens this year, leave it out or say "usually" in "when".${langLine()}`;
 }
 function searchPrompt(){
  return basePrompt()+`
@@ -409,7 +508,7 @@ function searchPrompt(){
 Give 24 real, specific suggestions that you're confident exist near there. Mix places to go (parks, playgrounds, trails, beaches, museums, libraries, zoos, aquariums, bowling, mini golf, trampoline parks, cinemas), local food treats (ice cream, bakeries, food halls, markets), regular events (farmers markets, library storytimes, free museum days) and seasonal or limited-time things in this time window (holiday lights, festivals, ice rinks, traveling exhibits).${S.vibe?" Lean strongly toward the mood above.":` ${adultOnly()?"The people going are adults, so give at least 8 nightlife ideas: wine bars, wineries or wine tastings, nightclubs or dance clubs, cocktail lounges, breweries, comedy and live music, plus grown-up daytime ideas. Skip playgrounds and kids' activities.":"Cover every age group and budget, with at least 7 free options and 5 adult nightlife ideas (include a wine bar or winery, a nightclub, a cocktail lounge, and live music or comedy)."}`}
 
 FORMAT. Reply with JSON Lines only: one complete JSON object per line, no other text, no code fences, no list brackets.
-Line 1: {"area":"the town/area you understood, with state/country"}
+Line 1: {"area":"the town/area you understood, with region/country","country":"2-letter country code","drinkAge":the legal drinking age there as an integer}
 Then one line per suggestion: ${ITEM_FORMAT()}`;
 }
 function morePrompt(){
@@ -428,10 +527,11 @@ function toItem(i){
 function readAnswer(text){
  const objs=objects(text);
  const nested=objs.flatMap(o=>Array.isArray(o.items)?o.items:[]);
- const area=(objs.find(o=>o.area)||{}).area;
+ const head=objs.find(o=>o.area)||{};
  const seen=new Set();
  const items=[...objs,...nested].filter(o=>o&&typeof o.name==="string"&&o.name.trim()).map(toItem).filter(i=>{const k=key(i);if(seen.has(k))return false;seen.add(k);return true});
- return {area:area?String(area).slice(0,120):"",items};
+ const da=Math.round(+head.drinkAge);
+ return {area:head.area?String(head.area).slice(0,120):"",country:String(head.country||"").slice(0,2).toUpperCase(),drinkAge:da>=16&&da<=25?da:null,items};
 }
 function err(m,where="errors"){$(where).innerHTML=m?`<div class="err">${esc(m)}</div>`:""}
 function loading(on,txt){$("loading").hidden=!on;if(txt!=null)$("loadTxt").textContent=txt;if(!on)$("barFill").style.width="0"}
@@ -445,88 +545,80 @@ $("search").addEventListener("submit",async e=>{
  if(!S.zip)return;
  S.recent=[S.zip,...S.recent.filter(z=>z.toLowerCase()!==S.zip.toLowerCase())].slice(0,5);store.set("recent",S.recent);drawRecent();
  show("ideas");
- busy=true;$("go").disabled=true;$("more").disabled=true;err("");$("title").textContent="Looking around…";loading(true,"Getting ready…");
+ busy=true;$("go").disabled=true;$("more").disabled=true;err("");$("title").textContent=t("looking");loading(true,t("ready"));
  const prev=S.res,t0=Date.now();let got=0;
- const tick=setInterval(()=>{if(!got)$("loadTxt").textContent=`Claude is picking spots near ${S.zip}… ${Math.round((Date.now()-t0)/1000)} s`},500);
- const base={when:S.when,mode:S.mode,minutes:S.minutes,zip:S.zip,vibe:S.vibe};
- const live=text=>{const r=readAnswer(text);if(r.items.length>got){got=r.items.length;S.res={...base,area:r.area||S.zip,items:r.items,at:Date.now()};$("barFill").style.width=Math.min(100,got/24*100)+"%";$("loadTxt").textContent=`Found ${got} of about 24 ideas…`;render(true)}};
+ const tick=setInterval(()=>{if(!got)$("loadTxt").textContent=t("picking",{zip:S.zip,s:Math.round((Date.now()-t0)/1000)})},500);
+ const base={when:S.when,mode:S.mode,minutes:S.minutes,zip:S.zip,vibe:S.vibe,lang:S.lang||"en"};
+ const live=text=>{const r=readAnswer(text);if(r.items.length>got){got=r.items.length;S.res={...base,...r,area:r.area||S.zip,at:Date.now()};$("barFill").style.width=Math.min(100,got/24*100)+"%";$("loadTxt").textContent=t("foundN",{n:got});render(true)}};
  let fail="";
  try{
   const out=await ask(searchPrompt(),live);
   const r=readAnswer(out.text||"");
-  if(r.items.length){S.res={...base,area:r.area||S.zip,items:r.items,at:Date.now()};store.set("res",S.res)}
-  else{S.res=prev;fail="Claude didn't send back any suggestions for that. Try again, or add the city name, e.g. “91405 Van Nuys, CA”."}
+  if(r.items.length){S.res={...base,...r,area:r.area||S.zip,at:Date.now()};store.set("res",S.res)}
+  else{S.res=prev;fail=t("e_none")}
  }catch(x){
-  if(got){store.set("res",S.res);fail="Claude stopped early, so some ideas may be missing. Tap More ideas to get more."}
-  else{S.res=prev;fail=failMsg(x)}
- }finally{clearInterval(tick);busy=false;$("go").disabled=false;$("more").disabled=false;loading(false);render();if(!S.res)$("title").textContent="Where to?";if(fail)err(fail)}
+  if(got){store.set("res",S.res);fail=t("e_early")}else{S.res=prev;fail=failMsg(x)}
+ }finally{clearInterval(tick);busy=false;$("go").disabled=false;$("more").disabled=false;loading(false);drawAll();render();if(!S.res)$("title").textContent=t("whereTo");if(fail)err(fail)}
 });
 
 $("more").addEventListener("click",async()=>{
  if(busy||!S.res)return;
- busy=true;$("more").disabled=true;$("go").disabled=true;err("");loading(true,"Finding more ideas…");
+ busy=true;$("more").disabled=true;$("go").disabled=true;err("");loading(true,t("findingMore"));
  const before=S.res.items.length,have=new Set(S.res.items.map(key));let got=0;
- const merge=text=>{const r=readAnswer(text);const add=r.items.filter(i=>!have.has(key(i))).map(i=>({...i,pick:false}));if(add.length>got){got=add.length;S.res.items=[...S.res.items.slice(0,before),...add];$("barFill").style.width=Math.min(100,got/12*100)+"%";$("loadTxt").textContent=`Found ${got} more…`;render(true)}};
- try{const out=await ask(morePrompt(),merge);merge(out.text||"");if(!got)err("No new ideas came back. Try a longer travel time or another mood.");else toast(`Added ${got} more ideas`)}
+ const merge=text=>{const r=readAnswer(text);const add=r.items.filter(i=>!have.has(key(i))).map(i=>({...i,pick:false}));if(add.length>got){got=add.length;S.res.items=[...S.res.items.slice(0,before),...add];$("barFill").style.width=Math.min(100,got/12*100)+"%";$("loadTxt").textContent=t("foundMore",{n:got});render(true)}};
+ try{const out=await ask(morePrompt(),merge);merge(out.text||"");if(!got)err(t("e_noMore"));else toast(t("toastMore",{n:got}))}
  catch(x){if(!got)err(failMsg(x))}
  finally{store.set("res",S.res);busy=false;$("more").disabled=false;$("go").disabled=false;loading(false);render()}
 });
 
-// ---------- filtering & cards ----------
-function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
-const ageTxt=i=>i.minAge>=18?`${i.minAge}+ only`:i.maxAge<=17?`Ages ${i.minAge}–${i.maxAge}`:i.minAge>0?`Ages ${i.minAge}+`:"All ages";
+// ---------- cards ----------
+const ageTxt=i=>i.minAge>=16?t("ageOnly",{n:i.minAge}):i.maxAge<=17?t("ageRange",{a:i.minAge,b:i.maxAge}):i.minAge>0?t("agePlus",{n:i.minAge}):t("allAges");
 const gOf=id=>GROUPS.find(g=>g.id===id)||GROUPS[2];
 const isSaved=i=>S.saved.some(s=>key(s)===key(i));
+const modeWord=m=>t("m_"+(m||"drive"));
 function visible(){
  const r=S.res;if(!r)return[];
  const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase(),hid=new Set(S.hidden);
  let v=r.items.filter(i=>!hid.has(key(i))&&S.groups.includes(i.group)&&i.minAge<=hi&&i.maxAge>=lo&&(S.price===4||i.tier<=S.price)&&(!S.limited||i.limited)&&(S.when!=="today"||!i.event||i.today)&&(!q||(i.name+" "+i.kind).toLowerCase().includes(q)));
  const s=$("sort").value;
- return v.sort(s==="cheap"?(a,b)=>a.tier-b.tier||a.minutes-b.minutes:s==="az"?(a,b)=>a.name.localeCompare(b.name):(a,b)=>a.minutes-b.minutes);
+ return v.sort(s==="cheap"?(a,b)=>a.tier-b.tier||a.minutes-b.minutes:s==="az"?(a,b)=>a.name.localeCompare(b.name,locale()):(a,b)=>a.minutes-b.minutes);
 }
 let shownKeys=new Set();
 function render(stream){
  const r=S.res;
  $("c-ideas").textContent=r?visible().length:0;$("c-saved").textContent=S.saved.length;
- if(!r){$("list").innerHTML=welcome();$("spot").innerHTML="";$("note").hidden=true;$("moreRow").hidden=true;return}
- const v=visible();
- const pick=v.find(i=>i.pick)||null;
- const rest=pick?v.filter(i=>i!==pick):v;
- $("title").textContent=v.length?`${v.length} thing${v.length===1?"":"s"} to do`:"Nothing matches yet";
- const found=new Date(r.at).toLocaleDateString(undefined,{month:"short",day:"numeric"});
- const vb=VIBES.find(x=>x.id===r.vibe);
- $("meta").textContent=`Near ${r.area}, within about ${r.minutes} min ${MODE[r.mode]}${vb?` · ${vb.label}`:""}. Found ${found}.`;
- $("note").hidden=false;$("note").textContent="Ideas come from Claude's knowledge, not a live calendar. Dates and prices can change, so check before you go.";
+ if(!r){$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("note").hidden=true;$("moreRow").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
+ const v=visible(),pick=v.find(i=>i.pick)||null,rest=pick?v.filter(i=>i!==pick):v;
+ $("title").textContent=v.length?(v.length===1?t("count1"):t("countN",{n:v.length})):t("none");
+ const found=new Date(r.at).toLocaleDateString(locale(),{month:"short",day:"numeric"});
+ $("meta").textContent=t("metaLine",{area:r.area,m:r.minutes,mode:modeWord(r.mode),date:found})+(r.vibe?` · ${t("v_"+r.vibe,{n:drinkAge()})}`:"");
+ $("note").hidden=false;
  $("spot").innerHTML=pick?spotlight(pick):"";
- $("list").innerHTML=rest.length||pick?rest.map(i=>card(i,stream&&!shownKeys.has(key(i)))).join(""):`<div class="empty"><strong>No matches with these filters.</strong>Try a higher price, another age group, or turn on more kinds of fun.</div>`;
+ $("list").innerHTML=rest.length||pick?rest.map(i=>card(i,stream&&!shownKeys.has(key(i)))).join(""):`<div class="empty"><strong>${esc(t("noMatch"))}</strong>${esc(t("noMatchHint"))}</div>`;
  shownKeys=new Set(v.map(key));
  $("moreRow").hidden=false;
  const nh=r.items.filter(i=>S.hidden.includes(key(i))).length;
- $("unhide").hidden=!nh;$("unhide").textContent=`Show ${nh} hidden`;
+ $("unhide").hidden=!nh;$("unhide").textContent=t("showHidden",{n:nh});
 }
-function welcome(){
- return `<div class="empty"><strong>Ready when you are.</strong>Type your zip code and country above, like “91405, USA”, then press Find things to do. Or tap a mood like Date night or Rainy day.</div>`;
-}
+function mapUrl(name,where){const q=encodeURIComponent(`${name}, ${where}`);return APPLE?`https://maps.apple.com/?q=${q}`:`https://www.google.com/maps/search/?api=1&query=${q}`}
 function links(i,area){
- const place=encodeURIComponent(`${i.name}, ${i.address||area}`);
- return `<a href="https://www.google.com/maps/search/?api=1&amp;query=${esc(place)}" target="_blank" rel="noopener">Map</a>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">Website</a>`:""}<a href="https://www.google.com/search?q=${esc(encodeURIComponent(i.name+" "+area))}" target="_blank" rel="noopener">Check details</a>`;
+ return `<a href="${esc(mapUrl(i.name,i.address||area))}" target="_blank" rel="noopener">${esc(t("map"))}</a>${i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(t("website"))}</a>`:""}<a href="https://www.google.com/search?q=${esc(encodeURIComponent(i.name+" "+area))}" target="_blank" rel="noopener">${esc(t("check"))}</a>`;
 }
 function pills(i,mode){
- return `${i.today?`<span class="pill today">${i.event?"Today":"Open today"}</span>`:""}${i.limited?`<span class="pill hot">Limited time</span>`:""}<span class="pill">≈ ${i.minutes} min ${MODE[mode]}</span><span class="pill${i.tier===0?" free":""}">${esc(i.price||(i.tier?"$".repeat(i.tier):"Free"))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
+ return `${i.today?`<span class="pill today">${esc(t(i.event?"today":"openToday"))}</span>`:""}${i.limited?`<span class="pill hot">${esc(t("limited"))}</span>`:""}<span class="pill">≈ ${esc(t("min",{n:i.minutes}))} ${esc(modeWord(mode))}</span><span class="pill${i.tier===0?" free":""}">${esc(i.price||(i.tier?"$".repeat(i.tier):t("free")))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
 }
 function card(i,isNew,ctx="ideas"){
- const g=gOf(i.group),k=esc(key(i)),area=i.area||S.res?.area||"",mode=i.mode||S.res?.mode||"drive";
- return `<article class="card${isNew?" new":""}" data-k="${k}">
-  <button type="button" class="heart" data-act="save" aria-pressed="${isSaved(i)}" aria-label="${isSaved(i)?"Remove from saved":"Save"}: ${esc(i.name)}">${HEART}</button>
-  <span class="kind" style="color:${g.c}">${ICON(g.ic)}${esc(i.kind||g.label)}</span>
+ const g=gOf(i.group),area=i.area||S.res?.area||"",mode=i.mode||S.res?.mode||"drive",sv=isSaved(i);
+ return `<article class="card${isNew?" new":""}" data-k="${esc(key(i))}">
+  <button type="button" class="heart" data-act="save" aria-pressed="${sv}" aria-label="${esc(t(sv?"unsave":"save"))}: ${esc(i.name)}">${HEART}</button>
+  <span class="kind" style="color:${g.c}">${ICON(g.ic)}${esc(i.kind||t("g_"+g.id,{n:drinkAge()}))}</span>
   <h3>${esc(i.name)}</h3>
   ${i.when?`<span class="when">${esc(i.when)}</span>`:""}
   ${i.why?`<p class="why">${esc(i.why)}</p>`:""}
   <div class="facts">${pills(i,mode)}</div>
-  ${i.tip?`<p class="why tip"><strong>Tip:</strong> ${esc(i.tip)}</p>`:""}
+  ${i.tip?`<p class="why tip"><strong>${esc(t("tip"))}</strong> ${esc(i.tip)}</p>`:""}
   ${i.address?`<span class="meta">${esc(i.address)}</span>`:""}
-  <div class="acts">${links(i,area)}<button type="button" class="link" data-act="ask">Ask Claude</button>${ctx==="ideas"?`<button type="button" class="link" data-act="hide">Hide</button>`:""}</div>
-  <div class="askBox" hidden></div>
+  <div class="acts">${links(i,area)}<button type="button" class="link" data-act="ask">${esc(t("askSunny"))}</button>${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}</div>
  </article>`;
 }
 function spotlight(i){
@@ -534,13 +626,13 @@ function spotlight(i){
  return `<article class="spot" data-k="${esc(key(i))}">
   <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.ic}</svg></div>
   <div class="body">
-   <span class="eyebrow">Pick of the day · ${esc(i.kind||g.label)}</span>
+   <span class="eyebrow">${esc(t("pick"))} · ${esc(i.kind||t("g_"+g.id,{n:drinkAge()}))}</span>
    <h3>${esc(i.name)}</h3>
    ${i.when?`<span class="when" style="color:#ffb39f">${esc(i.when)}</span>`:""}
    ${i.why?`<p>${esc(i.why)}</p>`:""}
-   ${i.tip?`<p><strong>Tip:</strong> ${esc(i.tip)}</p>`:""}
+   ${i.tip?`<p><strong>${esc(t("tip"))}</strong> ${esc(i.tip)}</p>`:""}
    <div class="facts">${pills(i,S.res.mode)}</div>
-   <div class="acts">${links(i,S.res.area)}<button type="button" class="link" data-act="save" style="color:#ffd23f">${isSaved(i)?"Saved":"Save it"}</button></div>
+   <div class="acts">${links(i,S.res.area)}<button type="button" class="link" data-act="ask">${esc(t("askSunny"))}</button><button type="button" class="link" data-act="save">${esc(t(isSaved(i)?"saved":"saveIt"))}</button></div>
   </div>
  </article>`;
 }
@@ -550,90 +642,158 @@ function onCardClick(e){
  const el=b.closest("[data-k]"),k=el.dataset.k,i=findItem(k);if(!i)return;
  const act=b.dataset.act;
  if(act==="save"){
-  if(isSaved(i)){S.saved=S.saved.filter(s=>key(s)!==k);toast("Removed from saved")}
-  else{S.saved=[{...i,area:S.res?.area||i.area,mode:S.res?.mode||i.mode,savedAt:Date.now()},...S.saved];toast("Saved. Find it in the Saved tab.")}
+  if(isSaved(i)){S.saved=S.saved.filter(s=>key(s)!==k);toast(t("toastRemoved"))}
+  else{S.saved=[{...i,area:S.res?.area||i.area,mode:S.res?.mode||i.mode,savedAt:Date.now()},...S.saved];toast(t("toastSaved"))}
   store.set("saved",S.saved);render();if(S.view==="saved")renderSaved();
  }else if(act==="hide"){
-  S.hidden=[...S.hidden,k];store.set("hidden",S.hidden);render();toast("Hidden. You can bring it back below the list.");
+  S.hidden=[...S.hidden,k];store.set("hidden",S.hidden);render();toast(t("toastHidden"));
  }else if(act==="ask"){
-  const box=el.querySelector(".askBox");box.hidden=!box.hidden;
-  if(!box.hidden&&!box.innerHTML){box.innerHTML=`<form class="ask"><input aria-label="Your question about ${esc(i.name)}" placeholder="e.g. Is it stroller friendly?" required><button type="submit">Ask</button></form><p class="answer" hidden></p>`;
-   box.querySelector("form").addEventListener("submit",ev=>{ev.preventDefault();askAbout(i,box)})}
-  if(!box.hidden)box.querySelector("input").focus();
+  openChat({...i,area:i.area||S.res?.area||""});
  }
-}
-async function askAbout(i,box){
- const q=box.querySelector("input").value.trim(),out=box.querySelector(".answer"),btn=box.querySelector("button");
- if(!q)return;
- out.hidden=false;out.textContent="Thinking…";btn.disabled=true;
- try{
-  const r=await ask(`A person is looking at this place/event: ${i.name} (${i.kind}), ${i.address||""}, near ${i.area||S.res?.area||S.zip}. Today is ${today()}.
-Their question: ${JSON.stringify(q)}
-Answer in 2 to 4 short, friendly sentences of plain text. If you aren't sure, say so and suggest how to check (for example, call or check their website). No markdown.`,t=>{out.textContent=t});
-  out.textContent=r.text||"No answer came back. Try asking another way.";
- }catch(x){out.textContent=failMsg(x)}finally{btn.disabled=false}
 }
 for(const id of ["list","spot","savedList"])$(id).addEventListener("click",onCardClick);
 $("unhide").addEventListener("click",()=>{const ks=new Set(S.res.items.map(key));S.hidden=S.hidden.filter(k=>!ks.has(k));store.set("hidden",S.hidden);render()});
 
-function asText(items,head){
- return head+"\n\n"+items.map(i=>`• ${i.name}${i.kind?` (${i.kind})`:""}${i.when?` — ${i.when}`:""}\n  ${i.price||""}${i.address?` · ${i.address}`:""}${i.url?`\n  ${i.url}`:""}`).join("\n")+"\n\nFound with Out & About";
+function asText(items,head,foot){
+ return head+"\n\n"+items.map(i=>`• ${i.name}${i.kind?` (${i.kind})`:""}${i.when?` — ${i.when}`:""}\n  ${i.price||""}${i.address?` · ${i.address}`:""}${i.url?`\n  ${i.url}`:""}`).join("\n")+"\n\n"+foot;
 }
-$("copyIdeas").addEventListener("click",()=>{const v=visible();if(v.length)copy(asText(v,`Things to do near ${S.res.area}`))});
-$("copySaved").addEventListener("click",()=>{if(S.saved.length)copy(asText(S.saved,"My saved outings"));else toast("Nothing saved yet")});
-
+$("copyIdeas").addEventListener("click",()=>{const v=visible();if(v.length)copy(asText(v,t("listHead",{area:S.res.area}),t("foundWith")))});
+$("copySaved").addEventListener("click",()=>{if(S.saved.length)copy(asText(S.saved,t("savedHead"),t("foundWith")));else toast(t("nothingSaved"))});
 function renderSaved(){
  $("c-saved").textContent=S.saved.length;
- $("savedList").innerHTML=S.saved.length?S.saved.map(i=>card(i,false,"saved")).join(""):`<div class="empty"><strong>No saved ideas yet.</strong>Tap the heart on any idea to keep it here for later.</div>`;
+ $("savedList").innerHTML=S.saved.length?S.saved.map(i=>card(i,false,"saved")).join(""):`<div class="empty"><strong>${esc(t("noSaved"))}</strong>${esc(t("noSavedHint"))}</div>`;
 }
 
 // ---------- plan my day ----------
 function planPrompt(){
- const [lo,hi]=ageRange(),who=S.exact!==""?`a ${S.exact}-year-old`:AGES.find(a=>a.id===S.age).label.toLowerCase();
+ const who=S.exact!==""?`a ${S.exact}-year-old`:{all:"a group of mixed ages",tod:"a family with little kids (0-5)",kid:"a family with kids aged 6-12",teen:"teenagers",adult:"adults",senior:"seniors"}[S.age];
  const pool=visible().slice(0,30).map(i=>`${i.name} (${i.kind}; ${i.when||"open"}; ${i.price}; ${i.minutes} min)`).join("\n");
  const slot={morning:"a morning, about 9am to 12:30pm",afternoon:"an afternoon, about 12pm to 5pm",evening:"an evening, about 5pm to 10pm",full:"a full day, about 9am to 8pm"}[S.slot];
  return basePrompt()+`
 
-Plan ${slot} out for ${who==="everyone"?"a group of mixed ages":who}${S.price<4?`, keeping each stop at or under the "${PRICES[S.price].label}" price level`:""}.
+Plan ${slot} out for ${who}${S.price<4?`, keeping each stop at or under about ${[0,15,40,100][S.price]} US dollars per person (or the local equivalent)`:""}.
 ${pool?`Prefer stops from this list (you may add a meal or snack stop nearby):\n${pool}`:"Use real places you are confident exist nearby."}
 Order stops so travel between them is short. Include a food stop if the plan is longer than 3 hours. 3 to 6 stops.
 
 FORMAT. JSON Lines only, one object per line, no other text.
 Line 1: {"title":"a fun short name for this outing","summary":"one sentence"}
-Then one line per stop: {"time":"e.g. 10:00 AM","name":"...","what":"what to do there, one or two sentences","stay":"e.g. 1.5 hours","cost":"e.g. Free or About $20 total","tip":"short tip","address":"street or neighborhood and town"}
-Last line: {"total":"estimated total cost for the outing","bring":"what to bring, short"}`;
+Then one line per stop: {"time":"local time format, e.g. 10:00 AM or 10:00","name":"...","what":"what to do there, one or two sentences","stay":"e.g. 1.5 hours","cost":"in local currency, e.g. Free or About €20 total","tip":"short tip","address":"street or neighborhood and town"}
+Last line: {"total":"estimated total cost in local currency","bring":"what to bring, short"}`;
 }
 function renderPlan(){
  const p=S.plan;
- $("makePlan").textContent=p?"Make a new plan":"Make my plan";
+ $("makePlan").textContent=t(p?"newPlan":"makePlan");
  $("copyPlan").hidden=!p||!p.stops.length;
- if(!p){$("planOut").innerHTML=`<div class="empty"><strong>No plan yet.</strong>${S.res?"Pick a time of day above and tap Make my plan.":"First find ideas near you, then come back here."}</div>`;return}
- $("planOut").innerHTML=`<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:4px">${esc(p.title||"Your day out")}</h2>${p.summary?`<p class="meta" style="margin:0 0 12px">${esc(p.summary)}</p>`:""}
- <ol class="steps">${p.stops.map(s=>`<li class="step"><time>${esc(s.time)}</time><span class="knob"></span><div class="box"><h3>${esc(s.name)}</h3>${s.what?`<p>${esc(s.what)}</p>`:""}<div class="facts">${s.stay?`<span class="pill">${esc(s.stay)}</span>`:""}${s.cost?`<span class="pill">${esc(s.cost)}</span>`:""}</div>${s.tip?`<p class="tip"><strong>Tip:</strong> ${esc(s.tip)}</p>`:""}<div class="acts"><a href="https://www.google.com/maps/search/?api=1&amp;query=${esc(encodeURIComponent(s.name+", "+(s.address||p.area||"")))}" target="_blank" rel="noopener">Map</a></div></div></li>`).join("")}</ol>
- ${p.total?`<p class="total">Estimated total: ${esc(p.total)}</p>`:""}${p.bring?`<p class="meta">Bring: ${esc(p.bring)}</p>`:""}`;
+ if(busyPlan)return;
+ if(!p){$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t(S.res?"noPlanHint":"noPlanFirst"))}</div>`;return}
+ $("planOut").innerHTML=planHTML(p);
+}
+function planHTML(p){
+ return `<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:4px">${esc(p.title||t("dayOut"))}</h2>${p.summary?`<p class="meta" style="margin:0 0 12px">${esc(p.summary)}</p>`:""}
+ <ol class="steps">${p.stops.map(s=>`<li class="step"><time>${esc(s.time)}</time><span class="knob"></span><div class="box"><h3>${esc(s.name)}</h3>${s.what?`<p>${esc(s.what)}</p>`:""}<div class="facts">${s.stay?`<span class="pill">${esc(s.stay)}</span>`:""}${s.cost?`<span class="pill">${esc(s.cost)}</span>`:""}</div>${s.tip?`<p class="tip"><strong>${esc(t("tip"))}</strong> ${esc(s.tip)}</p>`:""}<div class="acts"><a href="${esc(mapUrl(s.name,s.address||p.area||""))}" target="_blank" rel="noopener">${esc(t("map"))}</a></div></div></li>`).join("")}</ol>
+ ${p.total?`<p class="total">${esc(t("total",{t:p.total}))}</p>`:""}${p.bring?`<p class="meta">${esc(t("bring",{t:p.bring}))}</p>`:""}`;
 }
 function readPlan(text){
  const objs=objects(text),head=objs.find(o=>o.title)||{},tail=objs.find(o=>o.total||o.bring)||{};
  const stops=objs.filter(o=>o.name&&o.time).map(s=>({time:String(s.time).slice(0,20),name:String(s.name).slice(0,140),what:String(s.what||"").slice(0,300),stay:String(s.stay||"").slice(0,40),cost:String(s.cost||"").slice(0,60),tip:String(s.tip||"").slice(0,200),address:String(s.address||"").slice(0,140)}));
  return {title:String(head.title||"").slice(0,100),summary:String(head.summary||"").slice(0,240),stops,total:String(tail.total||"").slice(0,80),bring:String(tail.bring||"").slice(0,160),area:S.res?.area||S.zip};
 }
+let busyPlan=false;
 $("makePlan").addEventListener("click",async()=>{
- if(busy)return;
- if(!S.zip&&!S.res){err("Type your zip code at the top first.","planErr");return}
- busy=true;$("makePlan").disabled=true;err("","planErr");
- $("planOut").innerHTML=`<div class="bar"><i id="planBar" style="width:15%"></i></div><p class="meta">Claude is planning your ${S.slot==="full"?"day":S.slot}…</p>`;
+ if(busy||busyPlan)return;
+ if(!S.zip&&!S.res){err(t("e_zipFirst"),"planErr");return}
+ busyPlan=true;$("makePlan").disabled=true;err("","planErr");
+ $("planOut").innerHTML=`<div class="bar"><i style="width:15%"></i></div><p class="meta">${esc(t("planning"))}</p>`;
  const prev=S.plan;let n=0;
  try{
-  const out=await ask(planPrompt(),t=>{const p=readPlan(t);if(p.stops.length>n){n=p.stops.length;S.plan=p;renderPlan()}});
+  const out=await ask(planPrompt(),txt=>{const p=readPlan(txt);if(p.stops.length>n){n=p.stops.length;S.plan=p;$("planOut").innerHTML=planHTML(p)}});
   const p=readPlan(out.text||"");
-  if(p.stops.length){S.plan=p;store.set("plan",p)}else{S.plan=prev;err("The plan didn't come through. Please try again.","planErr")}
+  if(p.stops.length){S.plan=p;store.set("plan",p)}else{S.plan=prev;err(t("e_plan"),"planErr")}
  }catch(x){if(n){store.set("plan",S.plan)}else{S.plan=prev;err(failMsg(x),"planErr")}}
- finally{busy=false;$("makePlan").disabled=false;renderPlan()}
+ finally{busyPlan=false;$("makePlan").disabled=false;renderPlan()}
 });
-$("copyPlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;copy(`${p.title||"Our day out"}${p.summary?"\n"+p.summary:""}\n\n`+p.stops.map(s=>`${s.time} — ${s.name}${s.what?`\n   ${s.what}`:""}${s.cost?`\n   ${s.cost}`:""}`).join("\n")+(p.total?`\n\nTotal: ${p.total}`:"")+(p.bring?`\nBring: ${p.bring}`:"")+"\n\nPlanned with Out & About")});
+$("copyPlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;copy(`${p.title||t("dayOut")}${p.summary?"\n"+p.summary:""}\n\n`+p.stops.map(s=>`${s.time} — ${s.name}${s.what?`\n   ${s.what}`:""}${s.cost?`\n   ${s.cost}`:""}`).join("\n")+(p.total?`\n\n${t("totalLbl")} ${p.total}`:"")+(p.bring?`\n${t("bringLbl")} ${p.bring}`:"")+"\n\n"+t("plannedWith"))});
+
+// ---------- Sunny, the chat helper ----------
+let chatBusy=false;
+function drawChat(){
+ const m=$("msgs");
+ m.innerHTML=`<div class="msg bot">${esc(t("chatHi"))}</div>`+S.chat.map(x=>`<div class="msg ${x.role==="user"?"me":"bot"}">${esc(x.content)}</div>`).join("");
+ $("quick").innerHTML=(S.about?["q4","q5"]:["q1","q2","q3"]).map(k=>`<button type="button">${esc(t(k))}</button>`).join("");
+ $("quick").hidden=S.chat.length>0&&!S.about;
+ $("aboutChip").hidden=!S.about;if(S.about)$("aboutTxt").textContent=t("about",{name:S.about.name});
+ m.scrollTop=m.scrollHeight;
+}
+function openChat(item){
+ if(item)S.about=item;
+ $("chat").hidden=false;$("sunnyBtn").hidden=true;drawChat();$("chatIn").focus();
+}
+function closeChat(){$("chat").hidden=true;$("sunnyBtn").hidden=false;$("sunnyBtn").focus()}
+$("sunnyBtn").addEventListener("click",()=>openChat());
+$("chatClose").addEventListener("click",closeChat);
+$("chat").addEventListener("keydown",e=>{if(e.key==="Escape")closeChat()});
+$("chatClear").addEventListener("click",()=>{S.chat=[];S.about=null;store.set("chat",[]);drawChat()});
+$("aboutX").addEventListener("click",()=>{S.about=null;drawChat()});
+$("quick").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("chatIn").value=b.textContent;$("chatForm").requestSubmit()});
+function chatContext(){
+ const r=S.res,v=visible().slice(0,30);
+ return `You are Sunny, the friendly AI helper inside "Out & About", an app for finding things to do nearby. Be warm, upbeat and practical. Keep answers short: 2 to 5 sentences or a short list with "•". Plain text only, no markdown, no headings.
+Reply in ${langInfo()[2]}.
+Today is ${today()}.
+${S.zip?`The person's location: ${JSON.stringify(S.zip)}${r?` (${r.area})`:""}. They will travel up to ${S.minutes} minutes ${MODE_LONG[S.mode]}.`:"They haven't entered a location yet; if it matters, ask where they are."}
+Who's going: ${S.exact!==""?S.exact+" years old":S.age}. Budget level: ${S.price===4?"any":["free only","under about $15","under about $40","under about $100"][S.price]}.
+${v.length?`Ideas currently on their screen:\n${v.map(i=>`- ${i.name} (${i.kind}; ${i.when||""}; ${i.price}; ${i.address})`).join("\n")}`:""}
+${S.about?`They are asking about: ${S.about.name} (${S.about.kind}), ${S.about.address||""} ${S.about.area||""}. Details: ${S.about.when||""}; ${S.about.price||""}; ${S.about.why||""}`:""}
+Only recommend real places you are confident exist. If you aren't sure about hours, prices or whether something is on, say so and suggest checking their website. Never invent web addresses.`;
+}
+$("chatForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(chatBusy)return;
+ const q=$("chatIn").value.trim();if(!q)return;
+ $("chatIn").value="";chatBusy=true;$("chatSend").disabled=true;
+ S.chat=[...S.chat,{role:"user",content:q.slice(0,800)}];drawChat();
+ const bubble=document.createElement("div");bubble.className="msg bot";bubble.textContent=t("thinking");$("msgs").append(bubble);$("msgs").scrollTop=1e9;
+ const hist=S.chat.slice(-12);
+ while(hist.length&&hist[0].role!=="user")hist.shift();
+ const msgs=hist.map((m,n)=>n===0?{role:"user",content:chatContext()+"\n\nTheir message: "+m.content}:m);
+ try{
+  const out=await ask(msgs,txt=>{bubble.textContent=txt;$("msgs").scrollTop=1e9},{cache:false});
+  const a=(out.text||"").trim();
+  if(!a)throw {};
+  S.chat=[...S.chat,{role:"assistant",content:a.slice(0,3000)}].slice(-30);store.set("chat",S.chat);drawChat();
+ }catch(x){
+  S.chat=S.chat.slice(0,-1);store.set("chat",S.chat);drawChat();
+  const b=document.createElement("div");b.className="msg bad";b.textContent=failMsg(x);$("msgs").append(b);$("chatIn").value=q;
+ }finally{chatBusy=false;$("chatSend").disabled=false}
+});
+
+// ---------- translation ----------
+async function setLang(code){
+ S.lang=code;store.set("lang",code);
+ if(code==="en"){L=E;applyText();return}
+ const cached=store.get(`i18n:${code}:${I18N_V}`,null);
+ if(cached){L={...E,...cached};applyText();return}
+ toast(t("translating"));$("lang").disabled=true;
+ try{
+  const out=await ask(`Translate the VALUES of this JSON object from English into ${langInfo()[2]} for a friendly app that helps people find things to do nearby. Keep every key exactly. Keep {placeholders} like {n}, {zip}, {area} exactly as they are. Keep the name "Sunny", "Out & About" and "Claude" untranslated. Keep it short and natural, like a real app in that language. Reply with only the JSON object.
+
+${JSON.stringify(E)}`,null,{modelTier:"default"});
+  const obj=objects(out.text||"").find(o=>o&&typeof o==="object"&&o.find);
+  if(!obj)throw {};
+  const clean={};
+  for(const k in E){const v=obj[k];if(typeof v!=="string"||!v.trim())continue;const need=E[k].match(/\{\w+\}/g)||[];if(need.every(p=>v.includes(p)))clean[k]=v.slice(0,400)}
+  store.set(`i18n:${code}:${I18N_V}`,clean);L={...E,...clean};applyText();
+ }catch(x){L=E;applyText();toast(x&&x.code?failMsg(x):t("transFail"))}
+ finally{$("lang").disabled=false}
+}
+$("lang").addEventListener("change",()=>setLang($("lang").value));
 
 // ---------- start ----------
-render();
+const startLang=S.lang||guessLang();
+$("lang").value=startLang;
+if(S.lang&&S.lang!=="en"){const c=store.get(`i18n:${S.lang}:${I18N_V}`,null);if(c)L={...E,...c}}
+if(!S.lang)S.lang=startLang==="en"||store.get(`i18n:${startLang}:${I18N_V}`,null)?startLang:"en";
+if(S.lang!==startLang)$("lang").value=S.lang;
+applyText();
 const h=location.hash.slice(1);
 show(["ideas","plan","saved"].includes(h)?h:"ideas");
 }
