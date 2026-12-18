@@ -32,9 +32,11 @@
 <header>
  <div class="wrap">
   <div class="bar0">
+   <span class="brandSm" aria-hidden="true">Out &amp; About</span>
    <button type="button" class="install" id="install" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span data-t="install">Install app</span></button>
    <label class="langSel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="sr" data-t="lang">Language</span><select id="lang" data-ta="lang" aria-label="Language"></select></label>
   </div>
+  <button type="button" class="summary" id="summary"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg><span id="sumText"></span><span class="chg" data-t="editSearch">Change</span></button>
   <div class="top">
    <div>
     <h1>Out &amp; About</h1>
@@ -107,9 +109,11 @@
      <select id="sort" data-ta="sortLbl" aria-label="Sort"><option value="near" data-t="sNear">Closest first</option><option value="cheap" data-t="sCheap">Cheapest first</option><option value="soon" data-t="sSoon">Soonest events</option><option value="az" data-t="sAz">A to Z</option></select>
     </div>
    </div>
+   <div class="cats" id="cats"></div>
    <div id="loading" hidden><div class="bar"><i></i></div></div>
    <div id="errors"></div>
    <div id="spot"></div>
+   <div id="rails"></div>
    <div id="map" hidden></div>
    <div class="list" id="list"></div>
    <div class="row" id="moreRow" hidden>
@@ -139,6 +143,8 @@
 </main>
 
 <footer><div class="wrap"><p data-t="footer"></p><p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p></div></footer>
+
+<button type="button" class="mapFab" id="mapFab" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span data-t="showMap">Map</span></button>
 
 <div class="iosTip" id="iosTip" hidden><span data-t="iosInstall">To install: tap Share, then Add to Home Screen.</span><button type="button" id="iosX" data-ta="close" aria-label="Close">×</button></div>
 

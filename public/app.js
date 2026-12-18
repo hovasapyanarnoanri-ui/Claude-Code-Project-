@@ -32,6 +32,7 @@ const E = {
  iosInstall:"To install: tap Share, then Add to Home Screen.",close:"Close",
  listHead:"Things to do near {place}",savedHead:"My saved outings",foundWith:"Found with Out & About",
  footer:"Places come from OpenStreetMap and events from town websites. Travel times are estimates and prices are typical ranges, so check before you go.",
+ openNow:"Open now",closedNow:"Closed now",catAll:"All",railNow:"Today & limited time",railFree:"Free things to do",showMap:"Map",showList:"List",editSearch:"Change",
  k_park:"Park",k_playground:"Playground",k_nature:"Nature reserve",k_garden:"Garden",k_beach:"Beach",k_viewpoint:"Viewpoint",k_dogpark:"Dog park",k_picnic:"Picnic spot",
  k_museum:"Museum",k_gallery:"Art gallery",k_library:"Library",k_arts:"Arts centre",k_theatre:"Theatre",k_planetarium:"Planetarium",k_historic:"Historic site",k_attraction:"Attraction",
  k_farm:"Farm animals",k_cinema:"Cinema",k_zoo:"Zoo",k_aquarium:"Aquarium",k_themepark:"Theme park",k_waterpark:"Water park",k_bowling:"Bowling",k_minigolf:"Mini golf",
@@ -115,6 +116,24 @@ const reachKm=()=>S.minutes/60*SPEED[S.mode]/DETOUR;
 const travelMin=d=>Math.max(1,Math.round(d*DETOUR/SPEED[S.mode]*60));
 async function getJSON(url,opt){const r=await fetch(url,opt);if(!r.ok){const e=new Error("HTTP "+r.status);e.status=r.status;throw e}return r.json()}
 const parseLocal=d=>d?new Date(/T/.test(d)?d:d+"T00:00:00"):null;
+function openNow(h){
+ if(!h)return null;if(/^24\/7$/.test(h.trim()))return true;
+ const D=["Su","Mo","Tu","We","Th","Fr","Sa"],now=new Date(),d=now.getDay(),m=now.getHours()*60+now.getMinutes(),y=(d+6)%7;
+ const hasDay=(spec,day)=>!spec||spec.split(",").some(p=>{const [a,b]=p.split("-").map(x=>D.indexOf(x));if(a<0)return false;if(b==null)return a===day;return a<=b?day>=a&&day<=b:day>=a||day<=b});
+ let res=false;
+ for(const raw of h.split(";")){const r=raw.trim();if(!r)continue;
+  const x=r.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:,(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)?\s*(.*)$/);
+  const spec=x[1],rest=x[2].trim();
+  if(/^(off|closed)$/i.test(rest)){if(hasDay(spec,d))res=false;continue}
+  const tm=[...rest.matchAll(/(\d\d):(\d\d)-(\d\d):(\d\d)/g)];
+  if(!tm.length||rest.replace(/(\d\d):(\d\d)-(\d\d):(\d\d)|,|\s/g,""))return null; // a format we don't read
+  let today=false;
+  for(const t of tm){const a=+t[1]*60+ +t[2],b=+t[3]*60+ +t[4];
+   if(hasDay(spec,d)&&(b>a?m>=a&&m<b:m>=a))today=true;
+   if(b<=a&&hasDay(spec,y)&&m<b)today=true}
+  if(hasDay(spec,d))res=today;else if(today)res=true}
+ return res;
+}
 const minAge=k=>k.min===A?drinkAge():k.min;
 
 // ---------------- text on the page ----------------
@@ -254,7 +273,7 @@ async function townEvents(o,radiusKm){
 // ---------------- search ----------------
 let busy=false;
 async function search(origin){
- busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("title").textContent=t("looking");$("meta").textContent="";
+ editing=false;busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("list").innerHTML=SKEL;$("spot").innerHTML="";$("rails").innerHTML="";$("moreRow").hidden=true;$("title").textContent=t("looking");$("meta").textContent="";
  try{
   const o=origin,rk=reachKm();
   const [pl,ev]=await Promise.all([
@@ -306,9 +325,9 @@ function range(){
 function inRange(i){if(!i.date)return true;const [a,b]=range(),st=parseLocal(i.date),en=i.end?parseLocal(i.end):new Date(st.getTime()+3*36e5);return st<=b&&en>=a}
 function isToday(i){if(!i.date)return false;const n=new Date(),a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),b=new Date(a.getTime()+864e5),st=parseLocal(i.date),en=i.end?parseLocal(i.end):st;return st<b&&en>=a}
 const ikey=i=>(i.name+"|"+i.kind).toLowerCase();
-function visible(){
+function visible(anyGroup){
  const [lo,hi]=ageRange(),q=$("q").value.trim().toLowerCase(),hid=new Set(S.hidden);
- let v=S.items.filter(i=>!hid.has(ikey(i))&&S.groups.includes(i.group)&&inRange(i)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!S.limited||i.limited)&&(!S.indoor||i.indoor)&&(!q||(i.name+" "+t("k_"+i.kind)).toLowerCase().includes(q)));
+ let v=S.items.filter(i=>!hid.has(ikey(i))&&(anyGroup||S.groups.includes(i.group))&&inRange(i)&&i.min<=hi&&i.max>=lo&&(S.price===4||(!i.unknownPrice&&i.price<=S.price))&&(!S.limited||i.limited)&&(!S.indoor||i.indoor)&&(!q||(i.name+" "+t("k_"+i.kind)).toLowerCase().includes(q)));
  // repeating town events: keep the next one and count the rest
  const once=new Map();
  v=v.sort((a,b)=>(a.date||"")<(b.date||"")?-1:1).filter(i=>{if(i.type!=="event"){return true}const k=i.name.toLowerCase(),f=once.get(k);if(f){f.more++;return false}i.more=0;once.set(k,i);return true});
@@ -346,9 +365,17 @@ const ll=p=>`${(+p.lat).toFixed(5)},${(+p.lon).toFixed(5)}`;
 function mapUrl(i){const q=ll(i);return APPLE?`https://maps.apple.com/?ll=${q}&q=${encodeURIComponent(i.name)}`:`https://www.google.com/maps/search/?api=1&query=${q}`}
 function dirUrl(i){const o=S.origin,m={drive:"driving",transit:"transit",bike:"bicycling",walk:"walking"}[S.mode],am={drive:"d",transit:"r",bike:"c",walk:"w"}[S.mode];
  return APPLE?`https://maps.apple.com/?saddr=${ll(o)}&daddr=${ll(i)}&dirflg=${am}`:`https://www.google.com/maps/dir/?api=1&origin=${ll(o)}&destination=${ll(i)}&travelmode=${m}`}
-function pills(i){
- const today=isToday(i);
- return `${today?`<span class="pill today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="pill hot">${esc(t("limited"))}</span>`:""}<span class="pill">≈ ${esc(t("min",{n:i.mins}))} ${esc(t("m_"+S.mode))}</span><span class="pill">${i.km<10?i.km.toFixed(1):Math.round(i.km)} km</span><span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(priceTxt(i))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
+const kmTxt=i=>i.km<10?i.km.toFixed(1):Math.round(i.km);
+const CLOCK='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+function pills(i,badges){
+ const today=isToday(i),o=i.type==="place"?openNow(i.hours):null;
+ return `${badges&&today?`<span class="pill today">${esc(t("today"))}</span>`:""}${badges&&i.limited?`<span class="pill hot">${esc(t("limited"))}</span>`:""}${badges&&o!=null?`<span class="pill ${o?"open":""}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}<span class="pill">${ICON(CLOCK)}${esc(t("min",{n:i.mins}))} ${esc(t("m_"+S.mode))} · ${kmTxt(i)} km</span><span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(priceTxt(i))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
+}
+function cover(i,small){
+ const g=gOf(i.group),o=i.type==="place"?openNow(i.hours):null,st=i.date&&parseLocal(i.date);
+ const running=st&&i.end&&parseLocal(i.end).toDateString()!==st.toDateString()&&st<=new Date();
+ const tile=st&&!running?`<span class="dtile"><small>${esc(st.toLocaleDateString(locale(),{month:"short"}))}</small><b>${st.getDate()}</b></span>`:"";
+ return `<div class="cover" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
 }
 function links(i){
  return `${S.origin?`<a href="${esc(dirUrl(i))}" target="_blank" rel="noopener">${esc(t("directions"))}</a>`:`<a href="${esc(mapUrl(i))}" target="_blank" rel="noopener">${esc(t("map"))}</a>`}${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${esc(t(i.type==="event"?"eventPage":"website"))}</a>`:""}`;
@@ -356,15 +383,15 @@ function links(i){
 function card(i,ctx="ideas"){
  const g=gOf(i.group),sv=isSaved(i),dt=dateTxt(i);
  return `<article class="card${i.id===S.sel?" on":""}" data-id="${esc(i.id)}">
-  <button type="button" class="heart" data-act="save" aria-pressed="${sv}" aria-label="${esc(t(sv?"unsave":"save"))}: ${esc(i.name)}">${HEART}</button>
-  <span class="kind" style="color:${g.c}">${ICON(g.ic)}${esc(kindLabel(i))}</span>
+  ${cover(i)}<button type="button" class="heart" data-act="save" aria-pressed="${sv}" aria-label="${esc(t(sv?"unsave":"save"))}: ${esc(i.name)}">${HEART}</button>
+  <div class="cbody"><span class="kind" style="color:${g.c}">${ICON(g.ic)}${esc(kindLabel(i))}</span>
   <h3>${esc(i.name)}</h3>
   ${dt?`<span class="when">${esc(dt)}${i.more?` (${esc(t("moreDates",{n:i.more}))})`:""}${i.venue?" · "+esc(i.venue):""}</span>`:""}
   ${i.desc?`<p class="desc">${esc(i.desc)}</p>`:""}
   <div class="facts">${pills(i)}</div>
   ${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
   ${i.source?`<span class="meta">${esc(t("from",{site:i.source}))}</span>`:""}
-  <div class="acts">${links(i)}${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}</div>
+  <div class="acts">${links(i)}${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}</div></div>
  </article>`;
 }
 function spotlight(i){
@@ -373,10 +400,14 @@ function spotlight(i){
   <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.ic}</svg></div>
   <div class="body"><span class="eyebrow">${esc(t("pick"))} · ${esc(kindLabel(i))}</span><h3>${esc(i.name)}</h3>
    ${dt?`<span class="when">${esc(dt)}</span>`:""}${i.desc?`<p class="desc" style="color:#e5e4de">${esc(i.desc)}</p>`:""}
-   <div class="facts">${pills(i)}</div>${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
+   <div class="facts">${pills(i,1)}</div>${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
    <div class="acts">${links(i)}<button type="button" class="link" data-act="save">${esc(t(isSaved(i)?"saved":"save"))}</button></div></div>
  </article>`;
 }
+function mini(i){
+ return `<article class="mini" data-id="${esc(i.id)}">${cover(i,1)}<div class="cbody"><h3>${esc(i.name)}</h3><span class="meta">${esc(dateTxt(i)||kindLabel(i))}</span><span class="meta">${esc(t("min",{n:i.mins}))} · ${esc(priceTxt(i))}</span></div></article>`;
+}
+const SKEL=`<div class="card skel" aria-hidden="true"><div class="cover"></div><div class="cbody"><i></i><i></i><i class="s"></i></div></div>`.repeat(6);
 let map,layer;
 function drawMap(v,fit){
  if(!window.L||!S.origin){$("map").hidden=true;return}
@@ -389,11 +420,20 @@ function drawMap(v,fit){
  if(fit)pts.length>1?map.fitBounds(pts,{padding:[30,30],maxZoom:14}):map.setView(pts[0],12);
  setTimeout(()=>map.invalidateSize(),0);
 }
-function select(id){S.sel=id;render();const el=document.querySelector(`[data-id="${CSS.escape(id)}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"})}
+function select(id){S.sel=id;if($("main").classList.contains("mapOpen")&&innerWidth<700)$("mapFab").click();render();const el=document.querySelector(`[data-id="${CSS.escape(id)}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"})}
 function render(fit){
  $("c-saved").textContent=S.saved.length;
- if(!S.origin){$("c-ideas").textContent=0;$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("moreRow").hidden=true;$("map").hidden=true;$("sitesBox").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
+ compact();$("mapFab").hidden=!S.origin||S.view!=="ideas";
+ if(!S.origin){$("c-ideas").textContent=0;$("rails").innerHTML="";$("cats").innerHTML="";$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("moreRow").hidden=true;$("map").hidden=true;$("sitesBox").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
  const v=visible(),pick=pickOfDay(v),rest=v.filter(i=>i!==pick),page=rest.slice(0,S.shown);
+ drawCats();
+ const q=$("q").value.trim(),rails=[];
+ if(!q&&S.groups.length>1&&v.length>8){
+  const now=v.filter(i=>i!==pick&&i.type==="event"&&(isToday(i)||i.limited)).slice(0,10);
+  const free=v.filter(i=>i!==pick&&i.price===0&&!i.unknownPrice&&i.type!=="event").slice(0,10);
+  if(now.length>=2)rails.push(["railNow",now]);if(free.length>=3)rails.push(["railFree",free]);
+ }
+ $("rails").innerHTML=rails.map(([k,list])=>`<section class="rail"><h2>${esc(t(k))}</h2><div class="track">${list.map(mini).join("")}</div></section>`).join("");
  $("c-ideas").textContent=v.length;
  if(!busy){$("title").textContent=v.length?(v.length===1?t("count1"):t("countN",{n:v.length})):t("none");
   $("meta").textContent=t("metaLine",{m:S.minutes,mode:t("m_"+S.mode),place:S.origin.name||t("myLocation")})}
@@ -405,6 +445,27 @@ function render(fit){
  $("sites").innerHTML=S.sites.map(s=>`<li>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.town||s.site)}</a>`:esc(s.town)}<span>${esc(s.found?t("nEvents",{n:s.found}):t("noCal"))}</span></li>`).join("");
  drawMap(pick?[pick,...page]:page,fit);
 }
+// category row: one tap shows just that kind, like the icon rows in big travel apps
+function nightOK(){return S.age==="adult"||S.age==="senior"||(S.exact!==""&&+S.exact>=drinkAge())}
+function drawCats(){
+ const base=visible(true),gs=GROUPS.filter(g=>g.id!=="night"||nightOK()||S.groups.includes("night"));
+ const one=S.groups.length===1?S.groups[0]:"";
+ $("cats").innerHTML=`<button type="button" class="cat" data-g="" aria-pressed="${!one}"><span class="ci">${ICON('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>')}</span><span>${esc(t("catAll"))}</span></button>`+
+  gs.map(g=>{const n=base.filter(i=>i.group===g.id).length;return `<button type="button" class="cat" data-g="${g.id}" aria-pressed="${one===g.id}" style="--c:${g.c}"${n?"":" disabled"}><span class="ci">${ICON(g.ic)}</span><span>${esc(t("g_"+g.id,{n:drinkAge()}).replace(/\s*\(.*\)$/,""))}</span><small>${n}</small></button>`}).join("");
+}
+$("cats").addEventListener("click",e=>{const b=e.target.closest(".cat");if(!b)return;const g=b.dataset.g;
+ S.groups=g?[g]:[...DEF_GROUPS,...(nightOK()&&(S.age==="adult"||S.exact!=="")?["night"]:[])];store.set("groups",S.groups);clearVibe();S.shown=24;drawAll();render(true)});
+$("rails").addEventListener("click",onCardClick);
+// phones: map on demand
+$("mapFab").addEventListener("click",()=>{const o=$("main").classList.toggle("mapOpen");$("mapFab").querySelector("span").textContent=t(o?"showList":"showMap");
+ if(o)setTimeout(()=>{map&&map.invalidateSize();$("map").scrollIntoView({behavior:"smooth",block:"center"})},30);else $("list").scrollIntoView({behavior:"smooth"})});
+// after a search the big header folds into one line; tap it to change the search
+let editing=false;
+function compact(){
+ const c=!!S.origin&&!editing;document.querySelector("header").classList.toggle("compact",c);
+ if(S.origin)$("sumText").innerHTML=`<b>${esc(S.origin.name||t("myLocation"))}</b> · ${esc(t("min",{n:S.minutes}))} ${esc(t("m_"+S.mode))}`;
+}
+$("summary").addEventListener("click",()=>{editing=true;compact();$("zip").focus()});
 function findItem(id){return S.items.find(i=>i.id===id)||S.saved.find(i=>i.id===id)}
 function onCardClick(e){
  const b=e.target.closest("[data-act]"),el=e.target.closest("[data-id]");if(!el)return;
