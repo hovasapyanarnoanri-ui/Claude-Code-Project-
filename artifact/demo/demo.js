@@ -45,6 +45,7 @@ window.fetch=(url,opt)=>{
  if(/nominatim.*\/reverse/.test(u))return Promise.resolve(json({address:{suburb:"Van Nuys",country_code:"us"}}));
  if(/overpass/.test(u))return new Promise(r=>setTimeout(()=>r(json({elements})),500));
  if(/api\/city-events/.test(u))return Promise.resolve(json(sites));
+ if(/api\/hit/.test(u))return Promise.resolve(new Response(null,{status:204}));
  return real(url,opt);
 };
 // this preview answers only for 91405: say so instead of "not found"

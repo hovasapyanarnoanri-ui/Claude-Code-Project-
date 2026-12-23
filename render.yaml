@@ -6,3 +6,7 @@ services:
     buildCommand: "true"
     startCommand: node server.js
     healthCheckPath: /api/health
+    envVars:
+      # the password for your private stats page; Render makes a random one you can see in the dashboard
+      - key: STATS_KEY
+        generateValue: true

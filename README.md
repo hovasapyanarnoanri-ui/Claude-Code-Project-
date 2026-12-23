@@ -51,6 +51,19 @@ Open the link on a phone:
 On the free plan the server sleeps after 15 minutes of no use, so the first visit after a break can take up to a
 minute. After that it's fast. Once installed, the app itself opens instantly from the phone's cache.
 
+## See how many people use it
+
+The app counts visits, searches, saved ideas, day plans, shares and installs. It keeps daily totals only:
+no IP addresses, no cookies and nothing that identifies a person. Visitors are counted once a day with a code
+made from a random secret that changes every day and is never saved.
+
+Your private stats page is `https://<your-site>/stats?key=<STATS_KEY>`. On Render, `render.yaml` creates a random
+`STATS_KEY` for you: find it under your service, **Environment**. Without the right key the page doesn't exist.
+
+**Important on Render's free plan:** the server's disk is wiped when it restarts, goes to sleep or updates, so the
+numbers can reset. To keep them for good, either add a Render disk (paid plan) and set `STATS_FILE` to a path on
+it, such as `/var/data/stats.json`, or use a free counting service like GoatCounter.
+
 ## Put it in the app stores (later)
 
 - **Google Play:** go to https://www.pwabuilder.com, paste the Render link, and download the Android package.

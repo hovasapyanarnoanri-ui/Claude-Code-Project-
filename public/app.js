@@ -105,9 +105,12 @@ const locale=()=>S.lang||"en";
 const gOf=id=>GROUPS.find(g=>g.id===id)||GROUPS[2];
 
 // ---------------- small helpers ----------------
+// anonymous usage counts for the owner's stats page (no personal data is sent)
+function hit(t,extra){if(!/^https?:$/.test(location.protocol))return;try{fetch("api/hit",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...extra})}).catch(()=>{})}catch{}}
 let toastT;
 function toast(m){let el=document.querySelector(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.append(el)}el.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2600)}
 async function share(title,text){
+ hit("share");
  if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e&&e.name==="AbortError")return}}
  try{await navigator.clipboard.writeText(text);toast(t("toastCopied"))}catch{toast(t("toastNoCopy"))}
 }
@@ -281,7 +284,7 @@ async function search(origin){
    /^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([])]);
   const seen=new Set();
   const items=[...(pl||[]),...ev].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
-  if(pl||ev.length){S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}}
+  if(pl||ev.length){hit("search",{country:o.cc||S.country});S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}}
   S.shown=24;S.sel=null;S.plan=null;
  }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
   if(innerWidth<700)document.querySelector("nav.tabs").scrollIntoView({behavior:"smooth"})}
@@ -473,7 +476,7 @@ function onCardClick(e){
  if(!b){if(!e.target.closest("a")&&S.view==="ideas"){S.sel=i.id;render();if(map)map.panTo([i.lat,i.lon])}return}
  if(b.dataset.act==="save"){
   if(isSaved(i)){S.saved=S.saved.filter(s=>ikey(s)!==ikey(i));toast(t("toastRemoved"))}
-  else{S.saved=[{...i,place:S.origin?.name||""},...S.saved];toast(t("toastSaved"))}
+  else{hit("save");S.saved=[{...i,place:S.origin?.name||""},...S.saved];toast(t("toastSaved"))}
   store.set("saved",S.saved);render();if(S.view==="saved")renderSaved();
  }else if(b.dataset.act==="hide"){S.hidden=[...S.hidden,ikey(i)];store.set("hidden",S.hidden);render();toast(t("toastHidden"))}
 }
@@ -528,6 +531,7 @@ $("makePlan").addEventListener("click",()=>{
  if(!S.origin){renderPlan();return}
  S.planSeed=S.plan?(S.planSeed||0)+1:0;
  S.plan=makePlan();
+ if(S.plan)hit("plan");
  if(!S.plan)$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t("planFail"))}</div>`;else renderPlan();
  $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
 });
@@ -537,7 +541,7 @@ $("sharePlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;const h
 // ---------------- install & offline ----------------
 let deferred=null;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false});
-$("install").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true});
+$("install").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();const ch=await deferred.userChoice.catch(()=>null);if(ch&&ch.outcome==="accepted")hit("install");deferred=null;$("install").hidden=true});
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standalone&&!store.get("iosTipSeen",false)){$("iosTip").hidden=false}
 $("iosX").addEventListener("click",()=>{$("iosTip").hidden=true;store.set("iosTipSeen",true)});
@@ -550,6 +554,7 @@ $("lang").addEventListener("change",async()=>{S.lang=$("lang").value;store.set("
 // ---------------- start ----------------
 (async()=>{
  await loadLang(S.lang);applyText();
+ hit("visit",{app:!!standalone,lang:S.lang});
  const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas");
  // map library loads after this script; draw once it's ready
  if(!window.L){const s=document.querySelector('script[src*="leaflet"]');s&&s.addEventListener("load",()=>render(true))}else render(true);

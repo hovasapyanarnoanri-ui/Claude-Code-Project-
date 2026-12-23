@@ -9,6 +9,8 @@ const fs = require("fs");
 const path = require("path");
 const dns = require("dns").promises;
 const net = require("net");
+const crypto = require("crypto");
+const stats = require("./stats");
 
 const PORT = process.env.PORT || 8080;
 const UA = "OutAndAbout/1.0 (community events finder)";
@@ -357,6 +359,20 @@ const server = http.createServer(async (req, res) => {
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Access-Control-Allow-Origin": "*" }); res.end(body); };
   try {
     if (u.pathname === "/api/health") return send(200, '{"ok":true}');
+    if (u.pathname === "/api/hit" && req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => { body += c; if (body.length > 2000) req.destroy(); });
+      req.on("end", () => { stats.record(req, body); res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); });
+      return;
+    }
+    if (u.pathname === "/stats") {
+      // private page: only works with the secret key set on the server (STATS_KEY)
+      const key = process.env.STATS_KEY || "", given = u.searchParams.get("key") || "";
+      const ok = key.length >= 12 && given.length === key.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+      if (!ok) return send(404, "not found", "text/plain");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
+      return res.end(stats.page());
+    }
     if (u.pathname === "/api/city-events" && tooMany(req)) return send(429, '{"error":"Too many searches. Try again in a few minutes."}');
     if (u.pathname === "/api/city-events") return send(200, JSON.stringify(await cityEvents(u.searchParams)));
     if (req.method !== "GET" && req.method !== "HEAD") return send(405, "method not allowed", "text/plain");
