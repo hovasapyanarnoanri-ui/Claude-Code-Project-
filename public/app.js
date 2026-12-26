@@ -106,7 +106,13 @@ const gOf=id=>GROUPS.find(g=>g.id===id)||GROUPS[2];
 
 // ---------------- small helpers ----------------
 // anonymous usage counts for the owner's stats page (no personal data is sent)
-function hit(t,extra){if(!/^https?:$/.test(location.protocol))return;try{fetch("api/hit",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...extra})}).catch(()=>{})}catch{}}
+// GoatCounter (free, no cookies) keeps the numbers for good; the site code comes from the server setting GOATCOUNTER_CODE
+let GC="";const gcReady=/^https?:$/.test(location.protocol)?fetch("api/config").then(r=>r.ok?r.json():{}).then(c=>{if(/^[a-z0-9-]{2,50}$/.test(c.goatcounter||""))GC=c.goatcounter}).catch(()=>{}):Promise.resolve();
+function gc(path,title,ev){if(!GC)return;const q=new URLSearchParams({p:path,t:title,e:ev?"true":"false",s:String(screen.width),rnd:Math.random().toString(36).slice(2)});if(!ev&&document.referrer&&!document.referrer.startsWith(location.origin))q.set("r",document.referrer);new Image().src=`https://${GC}.goatcounter.com/count?${q}`}
+function hit(t,extra={}){if(!/^https?:$/.test(location.protocol))return;try{fetch("api/hit",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...extra})}).catch(()=>{})}catch{}
+ gcReady.then(()=>{if(t==="visit"){gc("/","Out & About",false);gc("language-"+extra.lang,"Language: "+extra.lang,true);if(extra.app)gc("opened-as-app","Opened as installed app",true)}
+  else if(t==="search"){gc("search","Search",true);if(/^[a-z]{2}$/.test(extra.country||""))gc("search-"+extra.country,"Search in "+extra.country.toUpperCase(),true)}
+  else gc(t,{save:"Saved an idea",plan:"Made a day plan",share:"Shared",install:"Installed the app"}[t]||t,true)})}
 let toastT;
 function toast(m){let el=document.querySelector(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.append(el)}el.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),2600)}
 async function share(title,text){

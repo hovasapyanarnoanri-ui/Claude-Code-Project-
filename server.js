@@ -359,6 +359,7 @@ const server = http.createServer(async (req, res) => {
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Access-Control-Allow-Origin": "*" }); res.end(body); };
   try {
     if (u.pathname === "/api/health") return send(200, '{"ok":true}');
+    if (u.pathname === "/api/config") return send(200, JSON.stringify({ goatcounter: (process.env.GOATCOUNTER_CODE || "").trim().toLowerCase() }));
     if (u.pathname === "/api/hit" && req.method === "POST") {
       let body = "";
       req.on("data", (c) => { body += c; if (body.length > 2000) req.destroy(); });

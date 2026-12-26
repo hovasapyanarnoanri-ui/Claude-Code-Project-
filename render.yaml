@@ -10,3 +10,6 @@ services:
       # the password for your private stats page; Render makes a random one you can see in the dashboard
       - key: STATS_KEY
         generateValue: true
+      # your GoatCounter code: the "outandabout" part of outandabout.goatcounter.com (Render asks for it)
+      - key: GOATCOUNTER_CODE
+        sync: false

@@ -60,9 +60,17 @@ made from a random secret that changes every day and is never saved.
 Your private stats page is `https://<your-site>/stats?key=<STATS_KEY>`. On Render, `render.yaml` creates a random
 `STATS_KEY` for you: find it under your service, **Environment**. Without the right key the page doesn't exist.
 
-**Important on Render's free plan:** the server's disk is wiped when it restarts, goes to sleep or updates, so the
-numbers can reset. To keep them for good, either add a Render disk (paid plan) and set `STATS_FILE` to a path on
-it, such as `/var/data/stats.json`, or use a free counting service like GoatCounter.
+**Keep the numbers for good with GoatCounter (free).** Render's free server wipes its disk when it restarts,
+sleeps or updates, so the built-in page above can reset. GoatCounter keeps them forever and uses no cookies:
+
+1. An adult signs up at goatcounter.com (free for non-commercial use) and picks a code, for example
+   `outandabout`, which gives the dashboard `outandabout.goatcounter.com`.
+2. On Render, open the service, then **Environment**, and set `GOATCOUNTER_CODE` to that code (just `outandabout`,
+   not the full address). Save; Render restarts the app.
+3. Open the GoatCounter dashboard. Visits show as pageviews; searches, saves, plans, shares, installs, languages
+   and "opened as installed app" show as events.
+
+With no code set, the app sends nothing to GoatCounter.
 
 ## Put it in the app stores (later)
 
