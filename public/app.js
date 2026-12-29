@@ -20,7 +20,7 @@ const E = {
  pick:"Pick of the day",today:"Today",limited:"Limited time",allAges:"All ages",ageOnly:"{n}+ only",ageRange:"Ages {a}–{b}",agePlus:"Ages {n}+",
  free:"Free",typical:"{p} typical",priceOnSite:"Price on site",hours:"Hours: {h}",from:"From {site}",townEvent:"{town} event",moreDates:"+ {n} more dates",onNow:"On now, through {d}",allDay:"all day",
  map:"Map",directions:"Directions",website:"Website",eventPage:"Event page",hide:"Hide",save:"Save",saved:"Saved",unsave:"Remove from saved",
- showMore:"Show more",showHidden:"Show {n} hidden",share:"Share this list",shareSaved:"Share saved list",sharePlan:"Share plan",
+ showMore:"Show more",showHidden:"Show {n} hidden",share:"Share this list",shareSaved:"Share saved list",sharePlan:"Share plan",swapStop:"Swap",removeStop:"Remove",noSwap:"No other idea fits here.",planTooShort:"A plan needs at least 2 stops.",
  tSavedHint:"Tap the heart on any idea to keep it here. Saved on this device.",noSaved:"No saved ideas yet.",noSavedHint:"Tap the heart on any idea to keep it here for later.",
  planIntro:"We'll put together a few stops close to each other, using your filters for who's going and budget.",s_morning:"Morning",s_afternoon:"Afternoon",s_evening:"Evening",s_full:"Full day",
  makePlan:"Make my plan",newPlan:"Try another plan",noPlan:"No plan yet.",noPlanHint:"Pick a time of day and tap Make my plan.",noPlanFirst:"First find ideas near you, then come back here.",
@@ -531,7 +531,7 @@ function renderPlan(){
  if(!S.plan){$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t(S.origin?"noPlanHint":"noPlanFirst"))}</div>`;return}
  const p=S.plan;
  $("planOut").innerHTML=`<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:12px">${esc(t("planTitle",{slot:t("s_"+p.slot),place:p.place||S.origin?.name||""}))}</h2>
- <ol class="steps">${p.stops.map((s,n)=>`${n?`<li class="travelLeg">${esc(t("legTo",{n:s.leg,mode:t("m_"+(p.mode||S.mode))}))}</li>`:""}<li class="step"><time>${esc(hhmm(s.at))}</time><span class="knob"></span><div class="box"><span class="kind" style="color:${gOf(s.group).c}">${ICON(gOf(s.group).ic)}${esc(kindLabel(s))}</span><h3>${esc(s.name)}</h3><div class="facts"><span class="pill">${esc(t("stayFor",{n:s.stay}))}</span><span class="pill${s.price===0&&!s.unknownPrice?" free":""}">${esc(priceTxt(s))}</span></div>${s.hours?`<span class="meta">${esc(t("hours",{h:s.hours}))}</span>`:""}<div class="acts">${links(s)}</div></div></li>`).join("")}</ol>`;
+ <ol class="steps">${p.stops.map((s,n)=>`${n?`<li class="travelLeg">${esc(t("legTo",{n:s.leg,mode:t("m_"+(p.mode||S.mode))}))}</li>`:""}<li class="step"><time>${esc(hhmm(s.at))}</time><span class="knob"></span><div class="box"><span class="kind" style="color:${gOf(s.group).c}">${ICON(gOf(s.group).ic)}${esc(kindLabel(s))}</span><h3>${esc(s.name)}</h3><div class="facts"><span class="pill">${esc(t("stayFor",{n:s.stay}))}</span><span class="pill${s.price===0&&!s.unknownPrice?" free":""}">${esc(priceTxt(s))}</span></div>${s.hours?`<span class="meta">${esc(t("hours",{h:s.hours}))}</span>`:""}<div class="acts">${links(s)}${S.origin&&!p.shared?`<button type="button" class="link" data-swap="${n}">${esc(t("swapStop"))}</button><button type="button" class="link" data-rm="${n}">${esc(t("removeStop"))}</button>`:""}</div></div></li>`).join("")}</ol>`;
 }
 $("makePlan").addEventListener("click",()=>{
  if(!S.origin){renderPlan();return}
@@ -540,6 +540,27 @@ $("makePlan").addEventListener("click",()=>{
  if(S.plan)hit("plan");
  if(!S.plan)$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t("planFail"))}</div>`;else renderPlan();
  $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
+});
+// swap or remove one stop, then redo the times for the stops after it
+function retime(p){
+ let here=S.origin,clock=TEMPLATES[p.slot].start;
+ for(const s of p.stops){s.leg=travelMin(km(here,s));clock=Math.max(clock+s.leg,startMin(s)??0);s.at=clock;clock+=s.stay;here=s}
+ p.end=clock;
+}
+$("planOut").addEventListener("click",e=>{
+ const p=S.plan;if(!p||p.shared||!S.origin)return;
+ const sw=e.target.closest("[data-swap]"),rm=e.target.closest("[data-rm]");
+ if(rm){if(p.stops.length<=2){toast(t("planTooShort"));return}p.stops.splice(+rm.dataset.rm,1);retime(p);renderPlan();return}
+ if(!sw)return;
+ const n=+sw.dataset.swap,cur=p.stops[n],prev=n?p.stops[n-1]:S.origin;
+ p.tried=p.tried||{};(p.tried[n]=p.tried[n]||[]).push(cur.id);
+ const used=new Set(p.stops.map(x=>x.id));
+ const clock=cur.at-cur.leg;
+ const cands=visible().filter(i=>(i.type!=="event"||isToday(i))&&i.group===cur.group&&!used.has(i.id)&&!p.tried[n].includes(i.id)&&fitsTime(i,clock,prev));
+ if(!cands.length){p.tried[n]=[cur.id];toast(t("noSwap"));return}
+ const score=i=>km(prev,i)+(i.kind===cur.kind?3:0)-(i.limited?1.5:0);
+ p.stops[n]={...cands.sort((a,b)=>score(a)-score(b))[0]};
+ retime(p);renderPlan();
 });
 // shareable link: the whole plan is packed into the web address, so no server or account is needed
 const b64=j=>btoa(String.fromCharCode(...new TextEncoder().encode(j))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -580,7 +601,7 @@ $("lang").addEventListener("change",async()=>{S.lang=$("lang").value;store.set("
  await loadLang(S.lang);applyText();
  hit("visit",{app:!!standalone,lang:S.lang});
  const sp=readPlanLink();
- if(sp){S.plan=sp;show("plan")}
+ if(sp){sp.shared=true;S.plan=sp;show("plan")}
  else{const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas")}
  // map library loads after this script; draw once it's ready
  if(!window.L){const s=document.querySelector('script[src*="leaflet"]');s&&s.addEventListener("load",()=>render(true))}else render(true);
