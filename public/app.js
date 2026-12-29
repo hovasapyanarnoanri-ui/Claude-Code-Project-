@@ -523,15 +523,15 @@ function makePlan(){
   const leg=stops.length?travelMin(km(here,best)):travelMin(km(S.origin,best));
   clock=Math.max(clock+leg,startMin(best)??0);stops.push({...best,at:clock,leg});clock+=best.stay;used.add(best.id);usedKinds.add(best.kind);here=best;
  }
- return stops.length>=2?{slot:S.slot,stops,end:clock}:null;
+ return stops.length>=2?{slot:S.slot,stops,end:clock,place:S.origin.name||"",mode:S.mode}:null;
 }
 const hhmm=m=>{const d=new Date();d.setHours(Math.floor(m/60),Math.round(m%60/5)*5,0,0);return d.toLocaleTimeString(locale(),{hour:"numeric",minute:"2-digit"})};
 function renderPlan(){
  $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
  if(!S.plan){$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t(S.origin?"noPlanHint":"noPlanFirst"))}</div>`;return}
  const p=S.plan;
- $("planOut").innerHTML=`<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:12px">${esc(t("planTitle",{slot:t("s_"+p.slot),place:S.origin.name}))}</h2>
- <ol class="steps">${p.stops.map((s,n)=>`${n?`<li class="travelLeg">${esc(t("legTo",{n:s.leg,mode:t("m_"+S.mode)}))}</li>`:""}<li class="step"><time>${esc(hhmm(s.at))}</time><span class="knob"></span><div class="box"><span class="kind" style="color:${gOf(s.group).c}">${ICON(gOf(s.group).ic)}${esc(kindLabel(s))}</span><h3>${esc(s.name)}</h3><div class="facts"><span class="pill">${esc(t("stayFor",{n:s.stay}))}</span><span class="pill${s.price===0&&!s.unknownPrice?" free":""}">${esc(priceTxt(s))}</span></div>${s.hours?`<span class="meta">${esc(t("hours",{h:s.hours}))}</span>`:""}<div class="acts">${links(s)}</div></div></li>`).join("")}</ol>`;
+ $("planOut").innerHTML=`<h2 style="font-size:clamp(24px,3vw,32px);margin-bottom:12px">${esc(t("planTitle",{slot:t("s_"+p.slot),place:p.place||S.origin?.name||""}))}</h2>
+ <ol class="steps">${p.stops.map((s,n)=>`${n?`<li class="travelLeg">${esc(t("legTo",{n:s.leg,mode:t("m_"+(p.mode||S.mode))}))}</li>`:""}<li class="step"><time>${esc(hhmm(s.at))}</time><span class="knob"></span><div class="box"><span class="kind" style="color:${gOf(s.group).c}">${ICON(gOf(s.group).ic)}${esc(kindLabel(s))}</span><h3>${esc(s.name)}</h3><div class="facts"><span class="pill">${esc(t("stayFor",{n:s.stay}))}</span><span class="pill${s.price===0&&!s.unknownPrice?" free":""}">${esc(priceTxt(s))}</span></div>${s.hours?`<span class="meta">${esc(t("hours",{h:s.hours}))}</span>`:""}<div class="acts">${links(s)}</div></div></li>`).join("")}</ol>`;
 }
 $("makePlan").addEventListener("click",()=>{
  if(!S.origin){renderPlan();return}
@@ -541,8 +541,26 @@ $("makePlan").addEventListener("click",()=>{
  if(!S.plan)$("planOut").innerHTML=`<div class="empty"><strong>${esc(t("noPlan"))}</strong>${esc(t("planFail"))}</div>`;else renderPlan();
  $("makePlan").textContent=t(S.plan?"newPlan":"makePlan");$("sharePlan").hidden=!S.plan;
 });
-$("sharePlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;const head=t("planTitle",{slot:t("s_"+p.slot),place:S.origin.name});
- share(head,head+"\n\n"+p.stops.map(s=>`${hhmm(s.at)} — ${s.name} (${kindLabel(s)})\n  ${mapUrl(s)}`).join("\n")+"\n\n"+t("foundWith"))});
+// shareable link: the whole plan is packed into the web address, so no server or account is needed
+const b64=j=>btoa(String.fromCharCode(...new TextEncoder().encode(j))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)));
+function planLink(p){
+ const o={s:p.slot,p:String(p.place||"").slice(0,80),m:p.mode,t:p.stops.map(x=>[String(x.name).slice(0,100),+(+x.lat).toFixed(5),+(+x.lon).toFixed(5),x.group,x.kind,x.at,x.leg,x.stay,x.price,x.unknownPrice?1:0,x.site||"",String(x.hours||"").slice(0,60),x.type==="event"?1:0,String(x.priceTxt||"").slice(0,30),String(x.town||"").slice(0,40)])};
+ return location.origin+location.pathname+"?plan="+b64(JSON.stringify(o))+"#plan";
+}
+function readPlanLink(){
+ try{
+  const q=new URLSearchParams(location.search).get("plan");if(!q||q.length>6000)return null;
+  const o=JSON.parse(unb64(q)),num=(v,d=0)=>Number.isFinite(+v)?+v:d;
+  if(!Array.isArray(o.t)||!o.t.length||o.t.length>8||!TEMPLATES[o.s])return null;
+  const stops=o.t.map(r=>({name:String(r[0]||"").slice(0,100),lat:num(r[1]),lon:num(r[2]),group:GROUPS.some(g=>g.id===r[3])?r[3]:"fun",kind:String(r[4]||"attraction").replace(/[^a-z_]/g,"").slice(0,24),
+   at:num(r[5]),leg:num(r[6]),stay:num(r[7],60),price:Math.max(0,Math.min(4,num(r[8],2))),unknownPrice:!!r[9],site:safeUrl(String(r[10]||"")),hours:String(r[11]||"").slice(0,60),type:r[12]?"event":"place",priceTxt:String(r[13]||"").slice(0,30),town:String(r[14]||"").slice(0,40)}));
+  if(stops.some(x=>!x.name||(!x.lat&&!x.lon)))return null;
+  return{slot:o.s,place:String(o.p||"").slice(0,80),mode:SPEED[o.m]?o.m:"drive",stops,end:0};
+ }catch{return null}
+}
+$("sharePlan").addEventListener("click",()=>{const p=S.plan;if(!p)return;const head=t("planTitle",{slot:t("s_"+p.slot),place:p.place||S.origin?.name||""});
+ share(head,head+"\n\n"+p.stops.map(s=>`${hhmm(s.at)} — ${s.name} (${kindLabel(s)})\n  ${mapUrl(s)}`).join("\n")+"\n\n"+planLink(p)+"\n"+t("foundWith"))});
 
 // ---------------- install & offline ----------------
 let deferred=null;
@@ -561,7 +579,9 @@ $("lang").addEventListener("change",async()=>{S.lang=$("lang").value;store.set("
 (async()=>{
  await loadLang(S.lang);applyText();
  hit("visit",{app:!!standalone,lang:S.lang});
- const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas");
+ const sp=readPlanLink();
+ if(sp){S.plan=sp;show("plan")}
+ else{const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas")}
  // map library loads after this script; draw once it's ready
  if(!window.L){const s=document.querySelector('script[src*="leaflet"]');s&&s.addEventListener("load",()=>render(true))}else render(true);
 })();
