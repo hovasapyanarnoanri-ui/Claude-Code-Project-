@@ -105,3 +105,12 @@ With no code set, the app sends nothing to GoatCounter.
 - Place prices are **typical ranges** for that kind of place (parks are free, theme parks are $$$$). A place marked free in OpenStreetMap shows as Free.
 - How many places you get depends on how well OpenStreetMap covers the area. Big cities are covered very well; small towns can be thinner.
 - The free OpenStreetMap servers are shared by everyone. If lots of people start using the app, it should move to its own server or a paid data provider.
+
+## Put it online (free, on Cloudflare Pages)
+
+The `functions/` folder holds the town-events helper as Cloudflare Pages Functions, so the whole app (including town events) runs on Cloudflare.
+
+1. In the Cloudflare dashboard go to **Workers & Pages**, then **Create**, then **Pages**, then **Connect to Git**, and pick this repository.
+2. Build command: leave empty. Build output directory: `public`.
+3. Click **Save and Deploy**. You get a link like `https://out-and-about.pages.dev`, and every push to GitHub updates it.
+4. Optional: add the variable `GOATCOUNTER_CODE` to count visits with GoatCounter. The private `/stats` page only exists on the Render version.
