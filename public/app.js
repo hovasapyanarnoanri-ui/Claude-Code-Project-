@@ -32,7 +32,7 @@ const E = {
  iosInstall:"To install: tap Share, then Add to Home Screen.",close:"Close",
  listHead:"Things to do near {place}",savedHead:"My saved outings",foundWith:"Found with Out & About",
  footer:"Places come from OpenStreetMap and events from town websites. Travel times are estimates and prices are typical ranges, so check before you go.",
- openNow:"Open now",closedNow:"Closed now",catAll:"All",railNow:"Today & limited time",railFree:"Free things to do",showMap:"Map",showList:"List",editSearch:"Change",
+ openNow:"Open now",closedNow:"Closed now",catAll:"All",railNow:"Today & limited time",railFree:"Free things to do",showMap:"Map",showList:"List",editSearch:"Change",tryAgain:"Try again",wxRain:"It's raining near you, so indoor ideas come first.",wxSnow:"It's snowing near you, so indoor ideas come first.",wxStorm:"There's a storm near you, so indoor ideas come first.",wxHot:"It's very hot near you, so indoor ideas come first.",wxCold:"It's freezing near you, so indoor ideas come first.",wxUndo:"Show normal order",report:"Wrong info? Fix it",addPlace:"Missing a place? Add it to the map",savedCopy:"The places server is busy, so these are results saved from earlier.",
  k_park:"Park",k_playground:"Playground",k_nature:"Nature reserve",k_garden:"Garden",k_beach:"Beach",k_viewpoint:"Viewpoint",k_dogpark:"Dog park",k_picnic:"Picnic spot",
  k_museum:"Museum",k_gallery:"Art gallery",k_library:"Library",k_arts:"Arts centre",k_theatre:"Theatre",k_planetarium:"Planetarium",k_historic:"Historic site",k_attraction:"Attraction",
  k_farm:"Farm animals",k_cinema:"Cinema",k_zoo:"Zoo",k_aquarium:"Aquarium",k_themepark:"Theme park",k_waterpark:"Water park",k_bowling:"Bowling",k_minigolf:"Mini golf",
@@ -107,9 +107,13 @@ const gOf=id=>GROUPS.find(g=>g.id===id)||GROUPS[2];
 // ---------------- small helpers ----------------
 // anonymous usage counts for the owner's stats page (no personal data is sent)
 // GoatCounter (free, no cookies) keeps the numbers for good; the site code comes from the server setting GOATCOUNTER_CODE
-let GC="";const gcReady=/^https?:$/.test(location.protocol)?fetch("api/config").then(r=>r.ok?r.json():{}).then(c=>{if(/^[a-z0-9-]{2,50}$/.test(c.goatcounter||""))GC=c.goatcounter}).catch(()=>{}):Promise.resolve();
+// where the helper server lives: same site by default, or the address in config.js (used on GitHub Pages)
+const API=String(window.OA_API||"").trim().replace(/\/+$/,""),apiUrl=p=>(/^https?:\/\/[^\s"'<>]+$/.test(API)?API+"/":"")+"api/"+p;
+if(API&&/^https?:$/.test(location.protocol))fetch(apiUrl("health")).catch(()=>{}); // wakes a sleeping free server while the page loads
+const GC_SET=String(window.OA_GOATCOUNTER||"").trim().toLowerCase();
+let GC="";const gcReady=/^[a-z0-9-]{2,50}$/.test(GC_SET)?Promise.resolve(GC=GC_SET):/^https?:$/.test(location.protocol)?fetch(apiUrl("config")).then(r=>r.ok?r.json():{}).then(c=>{if(/^[a-z0-9-]{2,50}$/.test(c.goatcounter||""))GC=c.goatcounter}).catch(()=>{}):Promise.resolve();
 function gc(path,title,ev){if(!GC)return;const q=new URLSearchParams({p:path,t:title,e:ev?"true":"false",s:String(screen.width),rnd:Math.random().toString(36).slice(2)});if(!ev&&document.referrer&&!document.referrer.startsWith(location.origin))q.set("r",document.referrer);new Image().src=`https://${GC}.goatcounter.com/count?${q}`}
-function hit(t,extra={}){if(!/^https?:$/.test(location.protocol))return;try{fetch("api/hit",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...extra})}).catch(()=>{})}catch{}
+function hit(t,extra={}){if(!/^https?:$/.test(location.protocol))return;try{fetch(apiUrl("hit"),{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...extra})}).catch(()=>{})}catch{}
  gcReady.then(()=>{if(t==="visit"){gc("/","Out & About",false);gc("language-"+extra.lang,"Language: "+extra.lang,true);if(extra.app)gc("opened-as-app","Opened as installed app",true)}
   else if(t==="search"){gc("search","Search",true);if(/^[a-z]{2}$/.test(extra.country||""))gc("search-"+extra.country,"Search in "+extra.country.toUpperCase(),true)}
   else gc(t,{save:"Saved an idea",plan:"Made a day plan",share:"Shared",install:"Installed the app"}[t]||t,true)})}
@@ -235,16 +239,37 @@ async function reverse(lat,lon){
 }
 
 // ---------------- places from OpenStreetMap ----------------
-const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter"];
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function overpass(q){
+ let last;const t0=Date.now();
+ for(const url of [...OVERPASS,OVERPASS[0]]){
+  if(url===OVERPASS[0]&&last){if(Date.now()-t0>40000)break;await sleep(2500)}
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+  try{const j=await getJSON(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ac.signal});return j.elements||[]}
+  catch(x){last=x}finally{clearTimeout(tm)}
+ }
+ throw last;
+}
+// recent results are kept on the phone, so repeat searches are instant and still work when the servers are busy
+const PC_KEY="oa:placeCache";
+function pcAll(){try{return JSON.parse(localStorage.getItem(PC_KEY)||"[]")}catch{return []}}
+async function getPlaces(o,rk){
+ const R=Math.round(Math.min(rk,40)*1000),loc=o.lat.toFixed(3)+","+o.lon.toFixed(3),all=pcAll();
+ const fresh=all.find(c=>c.loc===loc&&c.lang===S.lang&&c.R>=R&&Date.now()-c.t<6*36e5);
+ if(fresh)return {items:fresh.items};
+ try{
+  const items=(await places(o,rk)).map(placeItem).filter(Boolean);
+  const rest=all.filter(c=>!(c.loc===loc&&c.lang===S.lang));
+  for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items},...rest].slice(0,n)));break}catch{}}
+  return {items};
+ }catch(x){const old=all.find(c=>c.loc===loc);if(old)return {items:old.items,stale:true};throw x}
+}
 async function places(o,radiusKm){
  const R=Math.round(Math.min(radiusKm,40)*1000);
  const seen=new Set(),parts=KINDS.filter(k=>{if(seen.has(k.filter))return false;seen.add(k.filter);return true}).map(k=>`nwr${k.filter}["name"](around:${R},${o.lat},${o.lon});`);
  const q=`[out:json][timeout:45];(${parts.join("")});out center tags 1500;`;
- let last;
- for(const url of OVERPASS){
-  try{const j=await getJSON(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});return j.elements||[]}catch(x){last=x}
- }
- throw last;
+ return overpass(q);
 }
 function kindOf(tg){
  for(const k of KINDS){
@@ -259,15 +284,65 @@ function placeItem(e){
  if(kind==="bar"&&/wine|vino|vin\b|wein|ваин|вино|գինի|enoteca|bodega/i.test(tg.name+" "+(tg.cuisine||"")+" "+(tg.drink||"")))kind="winebar";
  let price=k.price;if(tg.fee==="no"||tg.fee==="free")price=0;else if(tg.fee==="yes"&&price===0)price=1;
  const site=tg.website||tg["contact:website"]||tg.url||"";
- return {id:e.type+e.id,type:"place",name:tg["name:"+S.lang]||tg.name,kind,group:k.group,min:minAge(k),max:k.max,price,typical:!(tg.fee==="no"||tg.fee==="free"),
+ const pic=commonsFile(tg),qid=/^Q\d+$/.test(tg.wikidata||"")?tg.wikidata:"";
+ return {id:e.type+e.id,type:"place",pic,qid,name:tg["name:"+S.lang]||tg.name,kind,group:k.group,min:minAge(k),max:k.max,price,typical:!(tg.fee==="no"||tg.fee==="free"),
   indoor:k.indoor,stay:k.stay,lat,lon,site:safeUrl(/^https?:\/\//i.test(site)?site:site?"https://"+site:""),hours:String(tg.opening_hours||"").slice(0,90),osm:`https://www.openstreetmap.org/${e.type}/${e.id}`};
 }
+
+// ---------------- real photos from Wikimedia Commons (free, with credit to the photographer) ----------------
+function commonsFile(tg){
+ const w=String(tg.wikimedia_commons||"");if(/^File:/i.test(w))return w.slice(5).replace(/_/g," ");
+ const im=String(tg.image||"");let m=im.match(/^File:(.+)/i)||im.match(/commons\.wikimedia\.org\/wiki\/File:([^?#]+)/i)||im.match(/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);
+ if(!m)return "";try{return decodeURIComponent(m[1]).replace(/_/g," ")}catch{return ""}
+}
+const PH_KEY="oa:photos";let PH=(()=>{try{return JSON.parse(localStorage.getItem(PH_KEY)||"{}")}catch{return {}}})();
+function phSave(){const ks=Object.keys(PH);if(ks.length>900)for(const k of ks.slice(0,ks.length-900))delete PH[k];try{localStorage.setItem(PH_KEY,JSON.stringify(PH))}catch{}}
+const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.textContent||"").replace(/\s+/g," ").trim().slice(0,70);
+function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&!i.photo){i.photo=f;n++}}return n}
+let phBusy=false;
+async function loadPhotos(){
+ if(phBusy||!/^https?:$/.test(location.protocol))return;phBusy=true;
+ try{
+  const want=S.items.filter(i=>i.type==="place"&&!i.photo&&(i.pic||i.qid));applyPhotos(want);
+  const qids=[...new Set(want.filter(i=>!i.pic&&i.qid&&PH["q:"+i.qid]===undefined).map(i=>i.qid))].slice(0,300);
+  for(let n=0;n<qids.length;n+=100){const chunk=qids.slice(n,n+100);
+   try{const q=`SELECT ?i ?img WHERE{VALUES ?i{${chunk.map(x=>"wd:"+x).join(" ")}} ?i wdt:P18 ?img}`;
+    const j=await getJSON("https://query.wikidata.org/sparql?format=json&query="+encodeURIComponent(q));const got={};
+    for(const b of j.results?.bindings||[]){const id=String(b.i?.value||"").split("/").pop();if(!got[id])try{got[id]=decodeURIComponent(String(b.img?.value||"").split("/").pop()).replace(/_/g," ")}catch{}}
+    for(const id of chunk)PH["q:"+id]=got[id]||""}catch{}}
+  applyPhotos(want);
+  const files=[...new Set(want.filter(i=>i.pic&&PH["f:"+i.pic]===undefined).map(i=>i.pic))].slice(0,300);
+  for(let n=0;n<files.length;n+=50){const chunk=files.slice(n,n+50);
+   try{const j=await getJSON("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480&iiextmetadatafilter=Artist|LicenseShortName&titles="+encodeURIComponent(chunk.map(f=>"File:"+f).join("|")));
+    const from={};for(const x of j.query?.normalized||[])from[x.to]=x.from;const got={};
+    for(const p of Object.values(j.query?.pages||{})){const ii=p.imageinfo?.[0],name=String(from[p.title]||p.title||"").replace(/^File:/,"");
+     if(ii&&/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl||"")&&/\.(jpe?g|png|webp|gif|tiff?)$/i.test(p.title||""))
+      got[name]={s:ii.thumburl,a:plain(ii.extmetadata?.Artist?.value),l:plain(ii.extmetadata?.LicenseShortName?.value),p:/^https:\/\/commons\.wikimedia\.org\//.test(ii.descriptionurl||"")?ii.descriptionurl:""}}
+    for(const f of chunk)PH["f:"+f]=got[f]||0}catch{}}
+  phSave();
+  if(applyPhotos(want)){try{store.set("items",S.items.slice(0,900))}catch{}render()}
+ }finally{phBusy=false}
+}
+const photoHtml=i=>i.photo?`<img class="ph" src="${esc(i.photo.s)}" alt="" loading="lazy" referrerpolicy="no-referrer">${i.photo.p?`<a class="phcred" href="${esc(i.photo.p)}" target="_blank" rel="noopener">© ${esc(i.photo.a||"Wikimedia Commons")}${i.photo.l?" · "+esc(i.photo.l):""}</a>`:""}`:"";
+document.addEventListener("error",e=>{const x=e.target;if(x&&x.classList&&x.classList.contains("ph")){x.nextElementSibling?.classList.contains("phcred")&&x.nextElementSibling.remove();x.remove()}},true);
+
+// ---------------- weather: on rainy, snowy, very hot or freezing days indoor ideas come first ----------------
+async function loadWeather(o){
+ S.wx="";S.wxOff=false;const k="oa:wx:"+o.lat.toFixed(2)+","+o.lon.toFixed(2);
+ try{const c=JSON.parse(sessionStorage.getItem(k)||"null");if(c&&Date.now()-c.t<30*60e3){S.wx=c.w;return}}catch{}
+ try{const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${o.lat.toFixed(3)}&longitude=${o.lon.toFixed(3)}&current=temperature_2m,weather_code&timezone=auto`);
+  const w=+j.current?.weather_code,c=+j.current?.temperature_2m;
+  S.wx=w>=95?"wxStorm":(w>=71&&w<=77)||w===85||w===86?"wxSnow":(w>=51&&w<=67)||(w>=80&&w<=82)?"wxRain":c>=35?"wxHot":c<=0?"wxCold":"";
+  try{sessionStorage.setItem(k,JSON.stringify({t:Date.now(),w:S.wx}))}catch{}}catch{}
+}
+const wxOn=()=>!!S.wx&&!S.wxOff&&!S.indoor&&S.when!=="weekend";
+const noteUrl=(p,z=19)=>`https://www.openstreetmap.org/note/new?lat=${(+p.lat).toFixed(5)}&lon=${(+p.lon).toFixed(5)}#map=${z}/${(+p.lat).toFixed(5)}/${(+p.lon).toFixed(5)}`;
 
 // ---------------- town events (needs the small helper server) ----------------
 const PRICE_CAP=[0,15,40,100,Infinity];
 async function townEvents(o,radiusKm){
  const qs=new URLSearchParams({lat:o.lat.toFixed(4),lon:o.lon.toFixed(4),km:Math.max(3,Math.min(radiusKm,40)).toFixed(1),days:30});
- let j;try{j=await getJSON("api/city-events?"+qs)}catch{return []}
+ let j;try{j=await getJSON(apiUrl("city-events?"+qs))}catch{return []}
  S.sites=(j.sites||[]).map(s=>({town:String(s.town||""),site:safeUrl(s.site),found:+s.found||0}));store.set("sites",S.sites);
  return (j.events||[]).map((e,n)=>{
   const exact=isFinite(e.lat)&&isFinite(e.lon);
@@ -280,20 +355,27 @@ async function townEvents(o,radiusKm){
 }
 
 // ---------------- search ----------------
-let busy=false;
+let busy=false,searchNo=0;
 async function search(origin){
- editing=false;busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("list").innerHTML=SKEL;$("spot").innerHTML="";$("rails").innerHTML="";$("moreRow").hidden=true;$("title").textContent=t("looking");$("meta").textContent="";
+ const my=++searchNo;editing=false;busy=true;$("go").disabled=true;$("errors").innerHTML="";$("loading").hidden=false;$("list").innerHTML=SKEL;$("spot").innerHTML="";$("rails").innerHTML="";$("moreRow").hidden=true;$("title").textContent=t("looking");$("meta").textContent="";
  try{
   const o=origin,rk=reachKm();
-  const [pl,ev]=await Promise.all([
-   places(o,rk).then(els=>els.map(placeItem).filter(Boolean)).catch(()=>{err(t("e_busy"));return null}),
-   /^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([])]);
-  const seen=new Set();
-  const items=[...(pl||[]),...ev].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes});
-  if(pl||ev.length){hit("search",{country:o.cc||S.country});S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}}
+  const evP=/^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([]);
+  const wxP=loadWeather(o);
+  let failed=false,stale=false;
+  const [pl,ev0]=await Promise.all([
+   getPlaces(o,rk).then(r=>{stale=!!r.stale;return r.items}).catch(()=>{failed=true;return null}),
+   Promise.race([evP,sleep(4000).then(()=>null)])]); // a sleeping free server can take a minute: don't make people wait for it
+  const merge=ev=>{const seen=new Set();return [...(pl||[]),...(ev||[])].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes})};
+  let counted=false;
+  const commit=items=>{if(!counted){hit("search",{country:o.cc||S.country});counted=true}S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}};
+  if(pl||(ev0&&ev0.length))commit(merge(ev0));
+  if(failed)err(t("e_busy"),()=>search(o));else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)});
+  if(ev0===null)evP.then(ev=>{if(my!==searchNo||!ev.length)return;commit(merge(ev));render();loadPhotos()});
+  wxP.then(()=>{if(my===searchNo&&S.wx)render()});
   S.shown=24;S.sel=null;S.plan=null;
  }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
-  if(innerWidth<700)document.querySelector("nav.tabs").scrollIntoView({behavior:"smooth"})}
+  if(innerWidth<700)document.querySelector("nav.tabs").scrollIntoView({behavior:"smooth"});loadPhotos()}
 }
 $("search").addEventListener("submit",async e=>{
  e.preventDefault();if(busy)return;
@@ -320,7 +402,7 @@ $("locate").addEventListener("click",()=>{
  },()=>{$("loading").hidden=true;err(t("e_loc"))},{timeout:15000,maximumAge:300000});
 });
 ["mode","minutes"].forEach(id=>$(id).addEventListener("change",()=>{S.mode=$("mode").value;S.minutes=+$("minutes").value;store.set("mode",S.mode);store.set("minutes",S.minutes);if(S.origin&&!busy)search(S.origin)}));
-function err(m){$("errors").innerHTML=`<div class="err">${esc(m)}</div>`}
+function err(m,retry){$("errors").innerHTML=`<div class="err">${esc(m)}${retry?` <button type="button" class="link" id="retry">${esc(t("tryAgain"))}</button>`:""}</div>`;if(retry)$("retry").onclick=()=>{if(!busy)retry()}}
 
 // ---------------- filtering ----------------
 function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
@@ -342,7 +424,8 @@ function visible(anyGroup){
  v=v.sort((a,b)=>(a.date||"")<(b.date||"")?-1:1).filter(i=>{if(i.type!=="event"){return true}const k=i.name.toLowerCase(),f=once.get(k);if(f){f.more++;return false}i.more=0;once.set(k,i);return true});
  const s=$("sort").value;
  const by={near:(a,b)=>a.km-b.km,cheap:(a,b)=>a.price-b.price||a.km-b.km,soon:(a,b)=>(a.date||"~")<(b.date||"~")?-1:(a.date||"~")>(b.date||"~")?1:a.km-b.km,az:(a,b)=>a.name.localeCompare(b.name,locale())}[s];
- return v.sort(by);
+ v.sort(by);
+ return wxOn()?[...v.filter(i=>i.indoor),...v.filter(i=>!i.indoor)]:v;
 }
 function pickOfDay(v){
  const day=new Date().toDateString();let best=null,bs=-1e9;
@@ -384,7 +467,7 @@ function cover(i,small){
  const g=gOf(i.group),o=i.type==="place"?openNow(i.hours):null,st=i.date&&parseLocal(i.date);
  const running=st&&i.end&&parseLocal(i.end).toDateString()!==st.toDateString()&&st<=new Date();
  const tile=st&&!running?`<span class="dtile"><small>${esc(st.toLocaleDateString(locale(),{month:"short"}))}</small><b>${st.getDate()}</b></span>`:"";
- return `<div class="cover" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
+ return `<div class="cover${i.photo?" hasph":""}" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${photoHtml(i)}${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
 }
 function links(i){
  return `${S.origin?`<a href="${esc(dirUrl(i))}" target="_blank" rel="noopener">${esc(t("directions"))}</a>`:`<a href="${esc(mapUrl(i))}" target="_blank" rel="noopener">${esc(t("map"))}</a>`}${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${esc(t(i.type==="event"?"eventPage":"website"))}</a>`:""}`;
@@ -400,13 +483,13 @@ function card(i,ctx="ideas"){
   <div class="facts">${pills(i)}</div>
   ${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
   ${i.source?`<span class="meta">${esc(t("from",{site:i.source}))}</span>`:""}
-  <div class="acts">${links(i)}${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}</div></div>
+  <div class="acts">${links(i)}${ctx==="ideas"?`<button type="button" class="link" data-act="hide">${esc(t("hide"))}</button>`:""}${i.id===S.sel&&i.type==="place"?`<a href="${esc(noteUrl(i))}" target="_blank" rel="noopener">${esc(t("report"))}</a>`:""}</div></div>
  </article>`;
 }
 function spotlight(i){
  const g=gOf(i.group),dt=dateTxt(i);
  return `<article class="spot" data-id="${esc(i.id)}">
-  <div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.ic}</svg></div>
+  <div class="art${i.photo?" hasph":""}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g.ic}</svg>${photoHtml(i)}</div>
   <div class="body"><span class="eyebrow">${esc(t("pick"))} · ${esc(kindLabel(i))}</span><h3>${esc(i.name)}</h3>
    ${dt?`<span class="when">${esc(dt)}</span>`:""}${i.desc?`<p class="desc" style="color:#e5e4de">${esc(i.desc)}</p>`:""}
    <div class="facts">${pills(i,1)}</div>${i.hours?`<span class="meta">${esc(t("hours",{h:i.hours}))}</span>`:""}
@@ -434,7 +517,7 @@ function render(fit){
  $("c-saved").textContent=S.saved.length;
  compact();$("mapFab").hidden=!S.origin||S.view!=="ideas";
  if(!S.origin){$("c-ideas").textContent=0;$("rails").innerHTML="";$("cats").innerHTML="";$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("moreRow").hidden=true;$("map").hidden=true;$("sitesBox").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
- const v=visible(),pick=pickOfDay(v),rest=v.filter(i=>i!==pick),page=rest.slice(0,S.shown);
+ const v=visible(),pick=(wxOn()&&pickOfDay(v.filter(i=>i.indoor)))||pickOfDay(v),rest=v.filter(i=>i!==pick),page=rest.slice(0,S.shown);
  drawCats();
  const q=$("q").value.trim(),rails=[];
  if(!q&&S.groups.length>1&&v.length>8){
@@ -446,6 +529,8 @@ function render(fit){
  $("c-ideas").textContent=v.length;
  if(!busy){$("title").textContent=v.length?(v.length===1?t("count1"):t("countN",{n:v.length})):t("none");
   $("meta").textContent=t("metaLine",{m:S.minutes,mode:t("m_"+S.mode),place:S.origin.name||t("myLocation")})}
+ $("wx").hidden=!wxOn();if(wxOn())$("wx").innerHTML=`<span>${esc(t(S.wx))}</span> <button type="button" class="link" id="wxUndo">${esc(t("wxUndo"))}</button>`;
+ $("addPlace").href=noteUrl(S.origin,15);
  $("spot").innerHTML=pick?spotlight(pick):"";
  $("list").innerHTML=v.length?page.map(i=>card(i)).join(""):`<div class="empty"><strong>${esc(t("noMatch"))}</strong>${esc(t("noMatchHint"))}</div>`;
  $("moreRow").hidden=false;$("more").hidden=rest.length<=S.shown;
@@ -465,6 +550,7 @@ function drawCats(){
 $("cats").addEventListener("click",e=>{const b=e.target.closest(".cat");if(!b)return;const g=b.dataset.g;
  S.groups=g?[g]:[...DEF_GROUPS,...(nightOK()&&(S.age==="adult"||S.exact!=="")?["night"]:[])];store.set("groups",S.groups);clearVibe();S.shown=24;drawAll();render(true)});
 $("rails").addEventListener("click",onCardClick);
+$("wx").addEventListener("click",e=>{if(e.target.id==="wxUndo"){S.wxOff=true;render()}});
 // phones: map on demand
 $("mapFab").addEventListener("click",()=>{const o=$("main").classList.toggle("mapOpen");$("mapFab").querySelector("span").textContent=t(o?"showList":"showMap");
  if(o)setTimeout(()=>{map&&map.invalidateSize();$("map").scrollIntoView({behavior:"smooth",block:"center"})},30);else $("list").scrollIntoView({behavior:"smooth"})});
@@ -564,5 +650,6 @@ $("lang").addEventListener("change",async()=>{S.lang=$("lang").value;store.set("
  const h=location.hash.slice(1);show(["ideas","plan","saved"].includes(h)?h:"ideas");
  // map library loads after this script; draw once it's ready
  if(!window.L){const s=document.querySelector('script[src*="leaflet"]');s&&s.addEventListener("load",()=>render(true))}else render(true);
+ if(S.items.length){if(applyPhotos(S.items))render();loadPhotos()}
 })();
 }

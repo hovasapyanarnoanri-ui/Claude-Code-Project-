@@ -104,6 +104,7 @@
    <div class="cats" id="cats"></div>
    <div id="loading" hidden><div class="bar"><i></i></div></div>
    <div id="errors"></div>
+   <div class="wx" id="wx" hidden></div>
    <div id="spot"></div>
    <div id="rails"></div>
    <div id="map" hidden></div>
@@ -112,6 +113,7 @@
     <button class="btn solid" id="more" type="button" data-t="showMore">Show more</button>
     <button class="btn" id="share" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span data-t="share">Share this list</span></button>
     <button class="btn" id="unhide" type="button" hidden></button>
+    <a class="btn" id="addPlace" href="https://www.openstreetmap.org/" target="_blank" rel="noopener" data-t="addPlace">Missing a place? Add it to the map</a>
    </div>
    <details class="sites" id="sitesBox" hidden><summary data-t="townSites">Town websites checked</summary><ul id="sites"></ul></details>
   </section>
@@ -141,6 +143,7 @@
 <div class="iosTip" id="iosTip" hidden><span data-t="iosInstall">To install: tap Share, then Add to Home Screen.</span><button type="button" id="iosX" data-ta="close" aria-label="Close">×</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<script src="config.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

@@ -359,11 +359,15 @@ const server = http.createServer(async (req, res) => {
   const send = (code, body, type = "application/json") => { res.writeHead(code, { "Content-Type": type, "Access-Control-Allow-Origin": "*" }); res.end(body); };
   try {
     if (u.pathname === "/api/health") return send(200, '{"ok":true}');
+    if (req.method === "OPTIONS" && u.pathname.startsWith("/api/")) { // lets the GitHub Pages copy of the app talk to this server
+      res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" });
+      return res.end();
+    }
     if (u.pathname === "/api/config") return send(200, JSON.stringify({ goatcounter: (process.env.GOATCOUNTER_CODE || "").trim().toLowerCase() }));
     if (u.pathname === "/api/hit" && req.method === "POST") {
       let body = "";
       req.on("data", (c) => { body += c; if (body.length > 2000) req.destroy(); });
-      req.on("end", () => { stats.record(req, body); res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); });
+      req.on("end", () => { stats.record(req, body); res.writeHead(204, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }); res.end(); });
       return;
     }
     if (u.pathname === "/stats") {

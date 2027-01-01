@@ -51,6 +51,32 @@ Open the link on a phone:
 On the free plan the server sleeps after 15 minutes of no use, so the first visit after a break can take up to a
 minute. After that it's fast. Once installed, the app itself opens instantly from the phone's cache.
 
+## Make it open instantly: GitHub Pages (free)
+
+Render's free server sleeps after 15 minutes and takes up to a minute to wake. The page itself doesn't need a server,
+so it can live on GitHub Pages, which never sleeps. Only town events still come from Render.
+
+1. On GitHub, open the repository, then **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to
+   **GitHub Actions**.
+2. Go to the **Actions** tab, open **Put the app on GitHub Pages**, and press **Run workflow** (after this it runs by
+   itself every time the app changes). The site appears at `https://<your-github-name>.github.io/<repo-name>/`.
+3. Put your Render address in `public/config.js` as `window.OA_API`, for example `"https://out-and-about.onrender.com"`,
+   so the Pages copy gets town events. You can also put your GoatCounter code there as `window.OA_GOATCOUNTER`.
+
+The app wakes the Render server as soon as the page opens, shows places right away, and adds town events when they arrive.
+
+## Photos, weather and fixing the map
+
+- **Photos** come from Wikimedia Commons when a place on OpenStreetMap links to one (its `wikimedia_commons`, `image`
+  or `wikidata` tag). Each photo shows its photographer and license, linked to the photo's page. Other places keep
+  their colored picture.
+- **Weather** comes from Open-Meteo (free, no key). When it's raining, snowing, stormy, 35°C or hotter, or freezing,
+  indoor ideas are listed first, with a button to go back to the normal order.
+- **"Wrong info? Fix it"** and **"Missing a place? Add it to the map"** open a note on OpenStreetMap, no account
+  needed. Volunteers read the notes and fix the map, which fixes the app for everyone.
+- **Busy servers:** the app tries three OpenStreetMap servers, remembers results on the phone for 6 hours, and shows
+  results saved from earlier, with a **Try again** button, if every server is busy.
+
 ## See how many people use it
 
 The app counts visits, searches, saved ideas, day plans, shares and installs. It keeps daily totals only:
