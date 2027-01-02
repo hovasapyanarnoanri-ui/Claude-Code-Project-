@@ -464,7 +464,7 @@ async function loadStreet(){
     if(ph&&!i.photo){i.photo=ph;found++}else if(!ph){i.mapc=1;found++}}
    catch(x){i.mapc=1;found++;if(x.status===404||x.status===405)stOff=true;else if(x.status===429)break}}};
   const k0=todo.length;todo.length=Math.min(todo.length,1);await worker(); // one first: an older server without street photos answers "not found" once
-  if(!stOff&&k0>1){todo.length=0;todo.push(...want.filter(i=>!i.st).slice(0,29));k=0;await Promise.all([worker(),worker(),worker()])}
+  if(!stOff&&k0>1){todo.length=0;todo.push(...want.filter(i=>!i.st).slice(0,29));k=0;await Promise.all([worker(),worker(),worker(),worker(),worker()])}
  }finally{stBusy=false;if(found){phSave();clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}
   // more places still waiting on screen: carry on
   if(!stOff&&S.origin&&visible().slice(0,S.shown+12).some(i=>i.type==="place"&&!i.photo&&!i.st&&!i.mapc))setTimeout(loadStreet,found?600:2500)}
