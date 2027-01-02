@@ -355,8 +355,11 @@ const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.
 function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&(!i.photo||i.photo.w||i.photo.st||i.photo.fp)){i.photo=f;n++}}return n} // Commons photos win over website pictures
 // the main picture on the place's (or event's) own website, the one shown when its link is shared
 // a picture that won't load: remember it, and show the drawn cover instead
-function phFail(img){const src=img.getAttribute("src"),box=img.parentNode;for(const i of S.items)if(i.photo&&i.photo.s===src){i.photo=null;i.pv=1;i.noPic=1}
- if(box){box.classList.remove("hasph");box.querySelector(".phcred")?.remove()}img.remove()}
+function phFail(img){const src=img.getAttribute("src"),box=img.parentNode;let hit=null;
+ for(const i of S.items)if(i.photo&&i.photo.s===src){const fp=i.photo.fp;i.photo=null;i.pv=1;if(!fp)i.noPic=1;else i.fpBad=1;if(i.type==="place"){i.mapc=1;hit=i}}
+ if(box){box.querySelector(".phcred")?.remove();img.remove();
+  // a place whose photo would not load: show the little map of the spot in its place
+  if(hit&&box.classList.contains("cover")){box.classList.add("ismap");box.insertAdjacentHTML("beforeend",mapHtml(hit))}else box.classList.remove("hasph")}else img.remove()}
 window.phFail=phFail;
 // events without a picture: drop one picture shared by many different events (a site's logo), then borrow the photo of the place it's at
 function eventPhotos(){
@@ -486,7 +489,7 @@ async function loadPhotos(){
       got[name]={s:ii.thumburl,a:plain(ii.extmetadata?.Artist?.value),l:plain(ii.extmetadata?.LicenseShortName?.value),p:/^https:\/\/commons\.wikimedia\.org\//.test(ii.descriptionurl||"")?ii.descriptionurl:""}}
     for(const f of chunk)PH["f:"+f]=got[f]||0}
    catch{ // Wikimedia busy: show the file anyway through its plain address, and ask for the details another time
-    for(const i of want)if(i.pic&&chunk.includes(i.pic)&&(!i.photo||i.photo.st)&&/\.(jpe?g|png|webp)$/i.test(i.pic)){
+    for(const i of want)if(i.pic&&chunk.includes(i.pic)&&!i.fpBad&&(!i.photo||i.photo.st)&&/\.(jpe?g|png|webp)$/i.test(i.pic)){
      const f=encodeURIComponent(i.pic.replace(/ /g,"_"));i.photo={s:"https://commons.wikimedia.org/wiki/Special:FilePath/"+f+"?width=480",a:"Wikimedia Commons",p:"https://commons.wikimedia.org/wiki/File:"+f,fp:1};fpShown=1}}}
   phSave();
   if(applyPhotos(want)|fpShown){fpShown=0;try{store.set("items",S.items.slice(0,900))}catch{}render()}
