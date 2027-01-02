@@ -44,7 +44,7 @@ async function cached(key, fn) {
 }
 
 `;
-fs.writeFileSync(path.join(root, "functions/_lib/events.js"), head + shared.trimEnd() + "\n\nexport { preview, pageImage, norm, cityEvents, eventsFromSite, parseAny };\n");
+fs.writeFileSync(path.join(root, "functions/_lib/events.js"), head + shared.trimEnd() + "\n\nexport { preview, pageImage, norm, cityEvents, eventsFromSite, parseAny, streetPhoto };\n");
 
 let pr = fs.readFileSync(path.join(root, "pagereader.js"), "utf8");
 if (!/^module\.exports = (\{[^}]+\});$/m.test(pr)) throw new Error("pagereader.js exports changed");

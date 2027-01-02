@@ -273,3 +273,10 @@ header.compact .vibes{padding-bottom:12px}
 .evnow{font:600 24px/1.15 Fredoka,"Nunito Sans",sans-serif;max-width:80%}
 .mini .evnow{font-size:17px}
 .cover.ev:not(.hasph){max-height:none}@supports (aspect-ratio:1){.cover.ev:not(.hasph){aspect-ratio:2.3/1}}.mini .cover.ev:not(.hasph){aspect-ratio:auto;height:96px}
+
+/* a little map of the spot, for places with no photo anywhere */
+.cover .mapc{position:absolute;inset:0;overflow:hidden;background:#e8e4da}
+.cover .mapc img{position:absolute;width:256px;height:256px;max-width:none}
+.cover .mapc .pin{position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-92%);fill:#e4572e;stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.cover .mapc .pin circle{fill:#fff;stroke:none}
+.cover.ismap::after{height:40%;background:linear-gradient(transparent,rgba(0,0,0,.28))}

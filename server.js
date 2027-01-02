@@ -498,6 +498,52 @@ function norm(e) {
 }
 
 // ---------- the API ----------
+// ---------- a street-level photo of a spot, for places with no photo anywhere else ----------
+// Free, openly licensed street photos: Mapillary (needs a free key), Panoramax and KartaView (no key).
+// The photo chosen is one taken close by with the camera facing the spot.
+const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+const angleOff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+function bestShot(spot, shots) { // shots: {lat, lon, heading|null, pano, ...}
+  let best = null, bestScore = Infinity;
+  for (const x of shots) {
+    const d = km(spot, x) * 1000;
+    if (d < 3 && !x.pano) continue; // standing on the spot: no idea which way it faces
+    const off = x.pano || x.heading == null || !isFinite(x.heading) ? 0 : angleOff(x.heading, bearing(x, spot));
+    if (off > 65) continue; // camera facing away
+    const score = d + off * 0.8 + (x.old ? 40 : 0);
+    if (score < bestScore) { bestScore = score; best = x; }
+  }
+  return best;
+}
+async function streetPhoto(lat, lon, radius, keys = {}) {
+  const spot = { lat, lon }, r = Math.max(30, Math.min(radius || 120, 400));
+  const dLat = r / 111320, dLon = r / (111320 * Math.cos(lat * Math.PI / 180));
+  const yearsAgo = (t) => (Date.now() - new Date(t).getTime()) / (365.25 * DAY);
+  if (keys.mapillary) {
+    try {
+      const bbox = [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((n) => n.toFixed(6)).join(",");
+      const j = await getJSON(`https://graph.mapillary.com/images?fields=id,thumb_1024_url,computed_geometry,geometry,compass_angle,computed_compass_angle,captured_at,is_pano,creator&limit=100&bbox=${bbox}`,
+        { timeout: 8000, headers: { Authorization: "OAuth " + keys.mapillary } });
+      const shots = (j.data || []).map((m) => { const g = (m.computed_geometry || m.geometry || {}).coordinates || []; return { lat: g[1], lon: g[0], heading: m.computed_compass_angle ?? m.compass_angle, pano: !!m.is_pano, old: yearsAgo(m.captured_at) > 8, m }; }).filter((x) => isFinite(x.lat) && x.m.thumb_1024_url);
+      const b = bestShot(spot, shots);
+      if (b) return { image: b.m.thumb_1024_url, credit: "Mapillary" + (b.m.creator?.username ? " · " + b.m.creator.username : ""), license: "CC BY-SA 4.0", page: `https://www.mapillary.com/app/?pKey=${b.m.id}&focus=photo`, expires: true };
+    } catch {}
+  }
+  try {
+    const j = await getJSON(`https://api.panoramax.xyz/api/search?place_position=${lon.toFixed(6)},${lat.toFixed(6)}&place_distance=3-${Math.round(r)}&place_fov_tolerance=60&limit=20`, { timeout: 8000 });
+    const shots = (j.features || []).map((f) => ({ lat: f.geometry?.coordinates?.[1], lon: f.geometry?.coordinates?.[0], heading: f.properties?.["view:azimuth"], pano: (f.properties?.["pers:interior_orientation"]?.field_of_view || 0) >= 350, old: yearsAgo(f.properties?.datetime) > 8, f })).filter((x) => isFinite(x.lat) && (x.f.assets?.sd?.href || x.f.assets?.thumb?.href));
+    const b = bestShot(spot, shots);
+    if (b) { const who = (b.f.providers || []).map((p) => p.name).filter((n) => n && !/^(mapcomplete|panoramax)$/i.test(n))[0];
+      return { image: safeImage(b.f.assets.thumb?.href || b.f.assets.sd.href, "https://panoramax.xyz/"), credit: "Panoramax" + (who ? " · " + who : ""), license: String(b.f.properties?.license || "CC-BY-SA-4.0").replace(/-/g, " ").replace(/ (\d)/, " $1").replace(/^CC BY SA/, "CC BY-SA"), page: `https://api.panoramax.xyz/#focus=pic&pic=${b.f.id}` }; }
+  } catch {}
+  try {
+    const j = await getJSON(`https://api.kartaview.org/2.0/photo/?lat=${lat.toFixed(6)}&lng=${lon.toFixed(6)}&radius=${Math.round(r)}&itemsPerPage=50`, { timeout: 8000 });
+    const shots = (j.result?.data || []).map((p) => ({ lat: +p.lat, lon: +p.lng, heading: p.heading === "" || p.heading == null ? null : +p.heading, pano: false, old: yearsAgo(p.shotDate || p.dateAdded) > 8, p })).filter((x) => isFinite(x.lat) && (x.p.imageProcUrl || x.p.imageLthUrl));
+    const b = bestShot(spot, shots);
+    if (b) return { image: safeImage(b.p.imageLthUrl || b.p.imageProcUrl, "https://kartaview.org/"), credit: "KartaView", license: "CC BY-SA 4.0", page: `https://kartaview.org/details/${b.p.sequenceId}/${b.p.sequenceIndex}` };
+  } catch {}
+  return { image: null };
+}
 const NOT_FUN = /^\W*(cancell?ed|postponed|closed|rescheduled|annul[ée]|abgesagt|cancelad[oa]|annullat[oa])\b|\b(meeting|commission|committee|subcommittee|board of|(?:city|town|county|village|borough|district|neighbou?rhood|youth|parish) council|council (?:meeting|session|workshop|retreat|reorgani[sz]ation)|hearing|advisory|task force|public comment|work session|study session|agenda|closed session|city hall closed|offices? closed|facilities closed|holiday closure|sitzung|gemeinderat|conseil municipal|pleno|seduta|consiglio comunale|заседание)\b|\bauthority\s*$/i;
 async function cityEvents(params) {
   const lat = +params.get("lat"), lon = +params.get("lon"), radius = Math.max(1, Math.min(+params.get("km") || 20, 60));
@@ -590,6 +636,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=86400" });
       return res.end(JSON.stringify(v));
     }
+    if (u.pathname === "/api/street-photo") {
+      const lat = +u.searchParams.get("lat"), lon = +u.searchParams.get("lon"), r = +u.searchParams.get("r") || 120;
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return send(400, '{"error":"lat and lon needed"}');
+      if (tooManyPreviews(req)) return send(429, '{"error":"slow down"}');
+      const key = lat.toFixed(5) + "," + lon.toFixed(5) + "," + Math.round(r), c = previews.get(key);
+      let v = c && Date.now() - c.t < (c.v.expires ? DAY : 7 * DAY) ? c.v : null;
+      if (!v) { v = await streetPhoto(lat, lon, r, { mapillary: (process.env.MAPILLARY_TOKEN || "").trim() }).catch(() => ({ image: null })); if (previews.size > 5000) previews.clear(); previews.set(key, { t: Date.now(), v }); }
+      res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=" + (v.expires ? 21600 : 86400) });
+      return res.end(JSON.stringify(v));
+    }
     if (u.pathname === "/api/city-events" && tooMany(req)) return send(429, '{"error":"Too many searches. Try again in a few minutes."}');
     if (u.pathname === "/api/city-events") return send(200, JSON.stringify(await cityEvents(u.searchParams)));
     if (req.method !== "GET" && req.method !== "HEAD") return send(405, "method not allowed", "text/plain");
@@ -613,4 +669,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 if (require.main === module) server.listen(PORT, () => console.log(`Out & About is running: open http://localhost:${PORT}`));
-module.exports = { server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents, eventsFromSite, parseAny, pageImage, preview };
+module.exports = { streetPhoto, bestShot, server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents, eventsFromSite, parseAny, pageImage, preview };

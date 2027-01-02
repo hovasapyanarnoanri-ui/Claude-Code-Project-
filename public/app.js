@@ -346,13 +346,13 @@ function placeItem(e){
 // ---------------- real photos from Wikimedia Commons (free, with credit to the photographer) ----------------
 function commonsFile(tg){
  const w=String(tg.wikimedia_commons||"");if(/^File:/i.test(w))return w.slice(5).replace(/_/g," ");
- const im=String(tg.image||"");let m=im.match(/^File:(.+)/i)||im.match(/commons\.wikimedia\.org\/wiki\/File:([^?#]+)/i)||im.match(/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);
+ const im=String(tg.image||"");let m=im.match(/^File:(.+)/i)||im.match(/commons\.wikimedia\.org\/wiki\/File:([^?#]+)/i)||im.match(/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);
  if(!m)return "";try{return decodeURIComponent(m[1]).replace(/_/g," ")}catch{return ""}
 }
 const PH_KEY="oa:photos";let PH=(()=>{try{return JSON.parse(localStorage.getItem(PH_KEY)||"{}")}catch{return {}}})();
 function phSave(){const ks=Object.keys(PH);if(ks.length>900)for(const k of ks.slice(0,ks.length-900))delete PH[k];try{localStorage.setItem(PH_KEY,JSON.stringify(PH))}catch{}}
 const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.textContent||"").replace(/\s+/g," ").trim().slice(0,70);
-function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&(!i.photo||i.photo.w)){i.photo=f;n++}}return n} // Commons photos win over website pictures
+function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&(!i.photo||i.photo.w||i.photo.st||i.photo.fp)){i.photo=f;n++}}return n} // Commons photos win over website pictures
 // the main picture on the place's (or event's) own website, the one shown when its link is shared
 // a picture that won't load: remember it, and show the drawn cover instead
 function phFail(img){const src=img.getAttribute("src"),box=img.parentNode;for(const i of S.items)if(i.photo&&i.photo.s===src){i.photo=null;i.pv=1;i.noPic=1}
@@ -374,7 +374,7 @@ const webPhoto=(src,page)=>/^https:\/\/[^\s"'<>]+$/.test(src||"")?{s:src,a:hostN
 let pvBusy=false,pvOff=false,pvTimer,pvDraw;
 function schedulePreviews(){clearTimeout(pvTimer);pvTimer=setTimeout(loadPreviews,500)}
 async function loadPreviews(){
- if(pvBusy||pvOff||!S.origin||!/^https?:$/.test(location.protocol))return;pvBusy=true;let found=0;
+ if(pvBusy||!S.origin||!/^https?:$/.test(location.protocol))return;if(pvOff)return loadStreet();pvBusy=true;let found=0;
  const drawSoon=()=>{found++;clearTimeout(pvDraw);pvDraw=setTimeout(render,700)};
  try{
   const v=visible(),want=v.slice(0,S.shown+12).filter(i=>!i.photo&&i.site&&!i.pv&&!i.noPic);
@@ -384,7 +384,7 @@ async function loadPreviews(){
    try{const j=await getJSON(apiUrl("preview?url="+encodeURIComponent(i.site)));const p=webPhoto(j.image,i.site);if(!j.retry)PH["w:"+i.site]=p?p.s:"";if(p&&!i.photo){i.photo=p;drawSoon()}}
    catch(x){if(x.status===404||x.status===405)pvOff=true;else if(x.status===429)break}}};
   await Promise.all([worker(),worker(),worker(),worker()]);
- }finally{pvBusy=false;if(found){phSave();try{store.set("items",S.items.slice(0,900))}catch{}}}
+ }finally{pvBusy=false;if(found){phSave();try{store.set("items",S.items.slice(0,900))}catch{}}setTimeout(loadStreet,found?1200:300)}
 }
 // ---------------- finding a real photo for places the map has none for ----------------
 // 1) match the place to its Wikidata entry (same name, close by): its photo, and its website if the map has none
@@ -404,7 +404,7 @@ function sameName(a,b){
 let fpNo=0;
 async function findPhotos(o,rk,my){
  if(!/^https?:$/.test(location.protocol))return;const run=++fpNo;
- const need=()=>S.items.filter(i=>i.type==="place"&&!i.photo&&!i.pic&&!i.noPic);
+ const need=()=>S.items.filter(i=>i.type==="place"&&(!i.photo||i.photo.st)&&!i.pic&&!i.noPic);
  const near=(i,w)=>km(i,w)<=(["park","nature","garden","beach","zoo","themepark"].includes(i.kind)?1.5:.5)&&sameName(i.name,w.name);
  let changed=0;
  // 1) Wikidata
@@ -439,11 +439,37 @@ async function findPhotos(o,rk,my){
  if(run!==fpNo||my!==searchNo)return;
  phSave();if(changed){try{store.set("items",S.items.slice(0,900))}catch{}render();loadPhotos()}
 }
+// ---------------- last resort: a street-level photo of the spot (Mapillary, Panoramax, KartaView) ----------------
+let stBusy=false,stOff=false;
+const BIG_AREA=["park","nature","garden","beach","zoo","themepark","viewpoint","picnic","playground","dogpark","market"];
+async function loadStreet(){
+ if(stOff&&S.origin){let n=0;for(const i of visible().slice(0,S.shown+12))if(i.type==="place"&&!i.photo&&!i.mapc&&(!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0)){i.mapc=1;n++}if(n){clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}}
+ if(stBusy||stOff||!S.origin||!/^https?:$/.test(location.protocol))return;stBusy=true;let found=0;
+ try{
+  const v=visible().slice(0,S.shown+12);
+  // wait for the other ways to finish for a place: its website picture, then Wikimedia
+  const want=v.filter(i=>{if(i.type!=="place"||i.photo||i.st)return false;
+   if((!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0))return true;
+   return (i.stWait=(i.stWait||0)+1)>2}); // still waiting on the other ways after a few rounds: go ahead
+  for(const i of want){const c=PH["s:"+i.id];if(c!==undefined){i.st=1;if(c&&c.s){i.photo=c;found++}else if(!i.mapc){i.mapc=1;found++}}}
+  const todo=want.filter(i=>!i.st).slice(0,30);let k=0;
+  const worker=async()=>{while(k<todo.length&&!stOff){const i=todo[k++];i.st=1;
+   try{const j=await getJSON(apiUrl(`street-photo?lat=${(+i.lat).toFixed(5)}&lon=${(+i.lon).toFixed(5)}&r=${BIG_AREA.includes(i.kind)?250:100}`));
+    const ok=/^https:\/\/[^\s"'<>]+$/.test(j.image||"");
+    const ph=ok?{s:j.image,a:String(j.credit||"").slice(0,60),l:String(j.license||"").slice(0,30),p:/^https:\/\//.test(j.page||"")?j.page:"",st:1}:null;
+    if(!j.expires)PH["s:"+i.id]=ph||0; // Mapillary's picture addresses expire, so those are asked again next time
+    if(ph&&!i.photo){i.photo=ph;found++}else if(!ph){i.mapc=1;found++}}
+   catch(x){i.mapc=1;found++;if(x.status===404||x.status===405)stOff=true;else if(x.status===429)break}}};
+  const k0=todo.length;todo.length=Math.min(todo.length,1);await worker(); // one first: an older server without street photos answers "not found" once
+  if(!stOff&&k0>1){todo.length=0;todo.push(...want.filter(i=>!i.st).slice(0,29));k=0;await Promise.all([worker(),worker(),worker()])}
+ }finally{stBusy=false;if(found){phSave();clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}}
+}
 let phBusy=false;
+let fpShown=0;
 async function loadPhotos(){
  if(phBusy||!/^https?:$/.test(location.protocol))return;phBusy=true;
  try{
-  const want=S.items.filter(i=>i.type==="place"&&!i.photo&&(i.pic||i.qid));applyPhotos(want);
+  const want=S.items.filter(i=>i.type==="place"&&(!i.photo||i.photo.st||i.photo.fp)&&(i.pic||i.qid));applyPhotos(want);
   const qids=[...new Set(want.filter(i=>!i.pic&&i.qid&&PH["q:"+i.qid]===undefined).map(i=>i.qid))].slice(0,300);
   for(let n=0;n<qids.length;n+=100){const chunk=qids.slice(n,n+100);
    try{const q=`SELECT ?i ?img WHERE{VALUES ?i{${chunk.map(x=>"wd:"+x).join(" ")}} ?i wdt:P18 ?img}`;
@@ -456,13 +482,23 @@ async function loadPhotos(){
    try{const j=await getJSON("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480&iiextmetadatafilter=Artist|LicenseShortName&titles="+encodeURIComponent(chunk.map(f=>"File:"+f).join("|")));
     const from={};for(const x of j.query?.normalized||[])from[x.to]=x.from;const got={};
     for(const p of Object.values(j.query?.pages||{})){const ii=p.imageinfo?.[0],name=String(from[p.title]||p.title||"").replace(/^File:/,"");
-     if(ii&&/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl||"")&&/\.(jpe?g|png|webp|gif|tiff?)$/i.test(p.title||""))
+     if(ii&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(ii.thumburl||"")&&/\.(jpe?g|png|webp|gif|tiff?)$/i.test(p.title||""))
       got[name]={s:ii.thumburl,a:plain(ii.extmetadata?.Artist?.value),l:plain(ii.extmetadata?.LicenseShortName?.value),p:/^https:\/\/commons\.wikimedia\.org\//.test(ii.descriptionurl||"")?ii.descriptionurl:""}}
-    for(const f of chunk)PH["f:"+f]=got[f]||0}catch{}}
+    for(const f of chunk)PH["f:"+f]=got[f]||0}
+   catch{ // Wikimedia busy: show the file anyway through its plain address, and ask for the details another time
+    for(const i of want)if(i.pic&&chunk.includes(i.pic)&&(!i.photo||i.photo.st)&&/\.(jpe?g|png|webp)$/i.test(i.pic)){
+     const f=encodeURIComponent(i.pic.replace(/ /g,"_"));i.photo={s:"https://commons.wikimedia.org/wiki/Special:FilePath/"+f+"?width=480",a:"Wikimedia Commons",p:"https://commons.wikimedia.org/wiki/File:"+f,fp:1};fpShown=1}}}
   phSave();
-  if(applyPhotos(want)){try{store.set("items",S.items.slice(0,900))}catch{}render()}
+  if(applyPhotos(want)|fpShown){fpShown=0;try{store.set("items",S.items.slice(0,900))}catch{}render()}
  }finally{phBusy=false}
 }
+// last resort for a place nobody has photographed: a little map of the spot (OpenStreetMap), with a pin
+function mapHtml(i){const lat=+i.lat,lon=+i.lon;if(!isFinite(lat)||!isFinite(lon))return "";
+ const z=17,n=2**z,px=(lon+180)/360*n*256,py=(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*n*256;
+ const tx=Math.floor(px/256),ty=Math.floor(py/256);let h="";
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const x=((tx+dx)%n+n)%n,y=ty+dy;if(y<0||y>=n)continue;
+  h+=`<img src="https://tile.openstreetmap.org/${z}/${x}/${y}.png" alt="" loading="lazy" decoding="async" style="left:calc(50% + ${Math.round((tx+dx)*256-px)}px);top:calc(50% + ${Math.round((ty+dy)*256-py)}px)" onerror="this.remove()">`}
+ return `<span class="mapc" aria-hidden="true">${h}<svg class="pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span><a class="phcred" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`}
 const photoHtml=i=>i.photo?`<img class="ph" src="${esc(i.photo.s)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="phFail(this)">${i.photo.p?`<a class="phcred" href="${esc(i.photo.p)}" target="_blank" rel="noopener">© ${esc(i.photo.a||"Wikimedia Commons")}${i.photo.l?" · "+esc(i.photo.l):""}</a>`:""}`:"";
 document.addEventListener("error",e=>{const x=e.target;if(x&&x.classList&&x.classList.contains("ph")){x.nextElementSibling?.classList.contains("phcred")&&x.nextElementSibling.remove();x.remove()}},true);
 
@@ -634,7 +670,8 @@ function cover(i,small){
  const tile=st&&!running?`<span class="dtile"><small>${esc(st.toLocaleDateString(locale(),{month:"short"}))}</small><b>${st.getDate()}</b></span>`:"";
  const ev=i.type==="event"&&st;
  const art=ev?`<span class="evart" style="--a:${EV_ART[Math.abs(hashOf(i.town||i.source))%EV_ART.length]}"><span class="evday">${running?`<span class="evnow">${esc(t("onNow",{d:parseLocal(i.end).toLocaleDateString(locale(),{month:"short",day:"numeric"})}))}</span>`:`<small>${esc(st.toLocaleDateString(locale(),{weekday:"short"}))}</small><b>${st.getDate()}</b><small>${esc(st.toLocaleDateString(locale(),{month:"long"}))}</small>`}</span>${!small&&(i.venue||i.town)?`<span class="evwhere">${esc(String(i.venue||i.town).split(",")[0].slice(0,60))}</span>`:""}</span>`:"";
- return `<div class="cover${i.photo?" hasph":""}${ev?" ev":""}" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${art}${photoHtml(i)}${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
+ const mp=!i.photo&&i.mapc&&i.type==="place";
+ return `<div class="cover${i.photo||mp?" hasph":""}${mp?" ismap":""}${ev?" ev":""}" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${art}${mp?mapHtml(i):photoHtml(i)}${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
 }
 function links(i){
  return `${S.origin?`<a href="${esc(dirUrl(i))}" target="_blank" rel="noopener">${esc(t("directions"))}</a>`:`<a href="${esc(mapUrl(i))}" target="_blank" rel="noopener">${esc(t("map"))}</a>`}${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${esc(t(i.type==="event"?"eventPage":"website"))}</a>`:""}`;
