@@ -312,7 +312,7 @@ async function loadPreviews(){
   for(const i of want){const c=PH["w:"+i.site];if(c!==undefined){i.pv=1;const p=c&&webPhoto(c,i.site);if(p){i.photo=p;drawSoon()}}}
   const todo=want.filter(i=>!i.pv).slice(0,36);let k=0;
   const worker=async()=>{while(k<todo.length&&!pvOff){const i=todo[k++];i.pv=1;
-   try{const j=await getJSON(apiUrl("preview?url="+encodeURIComponent(i.site)));const p=webPhoto(j.image,i.site);PH["w:"+i.site]=p?p.s:"";if(p&&!i.photo){i.photo=p;drawSoon()}}
+   try{const j=await getJSON(apiUrl("preview?url="+encodeURIComponent(i.site)));const p=webPhoto(j.image,i.site);if(!j.retry)PH["w:"+i.site]=p?p.s:"";if(p&&!i.photo){i.photo=p;drawSoon()}}
    catch(x){if(x.status===404||x.status===405)pvOff=true;else if(x.status===429)break}}};
   await Promise.all([worker(),worker(),worker(),worker()]);
  }finally{pvBusy=false;if(found){phSave();try{store.set("items",S.items.slice(0,900))}catch{}}}

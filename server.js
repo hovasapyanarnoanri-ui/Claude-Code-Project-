@@ -304,7 +304,8 @@ function parseJsonLd(html, url) {
 // ---------- pictures: the main picture a page shows when its link is shared (og:image) ----------
 const imgOf = (x) => !x ? "" : Array.isArray(x) ? imgOf(x[0]) : typeof x === "object" ? String(x.url || x.contentUrl || x["@id"] || "") : String(x);
 function safeImage(src, base) {
-  const raw = imgOf(src).replace(/&amp;/g, "&").trim();
+  const raw = imgOf(src).replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
   const u = raw ? abs(raw, base) : null;
   if (!u || !/^https:\/\//i.test(u) || u.length > 600) return null;
   if (/\.(svg|ico)(\?|#|$)|favicon|logo|sprite|placeholder|spacer|blank\.(gif|png)|1x1/i.test(u)) return null;
@@ -328,7 +329,9 @@ function pageImage(html, url) {
 async function preview(pageUrl) {
   const u = new URL(pageUrl);
   if (!/^https?:$/.test(u.protocol)) throw new Error("bad url");
-  const r = await get(u.href, { timeout: 7000, max: 2e6, headers: { Accept: "text/html,application/xhtml+xml" } });
+  let r;
+  try { r = await get(u.href, { timeout: 7000, max: 2e6, headers: { Accept: "text/html,application/xhtml+xml" } });
+  } catch { return { image: null, retry: true }; } // site down or blocking readers: ask again later
   return { image: /html/i.test(r.type) ? pageImage(r.text, r.url) : null };
 }
 
@@ -432,7 +435,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^https?:\/\/[^\s]{3,500}$/i.test(page)) return send(400, '{"error":"url needed"}');
       if (tooManyPreviews(req)) return send(429, '{"error":"slow down"}');
       const c = previews.get(page);
-      let v = c && Date.now() - c.t < 7 * DAY ? c.v : null;
+      let v = c && Date.now() - c.t < (c.v.retry ? 3600e3 : 7 * DAY) ? c.v : null;
       if (!v) { v = await preview(page).catch(() => ({ image: null })); if (previews.size > 5000) previews.clear(); previews.set(page, { t: Date.now(), v }); }
       res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=86400" });
       return res.end(JSON.stringify(v));
