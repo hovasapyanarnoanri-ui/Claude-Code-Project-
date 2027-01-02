@@ -443,7 +443,7 @@ async function findPhotos(o,rk,my){
  phSave();if(changed){try{store.set("items",S.items.slice(0,900))}catch{}render();loadPhotos()}
 }
 // ---------------- last resort: a street-level photo of the spot (Mapillary, Panoramax, KartaView) ----------------
-let stBusy=false,stOff=false;
+let stBusy=false,stOff=true; // street-level photos switched off: they showed the street more than the place
 const BIG_AREA=["park","nature","garden","beach","zoo","themepark","viewpoint","picnic","playground","dogpark","market"];
 async function loadStreet(){
  if(stOff&&S.origin){let n=0;for(const i of visible().slice(0,S.shown+12))if(i.type==="place"&&!i.photo&&!i.mapc&&(!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0)){i.mapc=1;n++}if(n){clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}}
