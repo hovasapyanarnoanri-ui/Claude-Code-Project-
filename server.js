@@ -58,15 +58,17 @@ function km(a, b) {
   const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 
 async function nearbyTowns(lat, lon, radiusKm, limit) {
   const R = Math.round(Math.min(radiusKm, 40) * 1000);
   const q = `[out:json][timeout:25];(nwr["place"~"^(city|town|village|suburb|borough)$"]["name"]["website"](around:${R},${lat},${lon});nwr["place"~"^(city|town)$"]["name"]["wikidata"](around:${R},${lat},${lon});relation["boundary"="administrative"]["admin_level"~"^[6-8]$"]["website"](around:200,${lat},${lon}););out tags center 80;`;
-  let els = [];
+  let els = null;
   for (const url of OVERPASS) {
-    try { els = (await getJSON(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: 30000 })).elements || []; break; } catch {}
+    try { els = (await getJSON(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: 30000 })).elements || []; break; }
+    catch (e) { console.error("towns: map server failed", hostOf(url), e.message); }
   }
+  if (!els) throw new Error("map servers busy"); // not remembered, so the next search tries again
   const towns = [];
   for (const e of els) {
     const t = e.tags || {}, p = { lat: e.lat ?? e.center?.lat ?? lat, lon: e.lon ?? e.center?.lon ?? lon };
@@ -365,7 +367,8 @@ async function cityEvents(params) {
   const days = Math.min(+params.get("days") || 30, 60);
   if (!isFinite(lat) || !isFinite(lon)) throw new Error("lat/lon needed");
   const extra = params.getAll("site").filter((s) => /^https?:\/\//i.test(s)).slice(0, 5);
-  const towns = await cached(`towns:${lat.toFixed(2)},${lon.toFixed(2)},${Math.round(radius)}`, () => nearbyTowns(lat, lon, radius, 6));
+  let townsNote = null;
+  const towns = await cached(`towns:${lat.toFixed(2)},${lon.toFixed(2)},${Math.round(radius)}`, () => nearbyTowns(lat, lon, radius, 6)).catch((e) => { townsNote = e.message; return []; });
   const targets = [...extra.map((s) => ({ name: hostOf(s), site: s, lat, lon, km: 0, mine: true })), ...towns];
   const results = await Promise.all(targets.map((t) =>
     cached("site:" + t.site, () => eventsFromSite(t.site, t.name)).then((r) => ({ ...r, town: t.name, lat: t.lat, lon: t.lon, mine: !!t.mine }))
@@ -383,6 +386,7 @@ async function cityEvents(params) {
   return {
     events: events.slice(0, 400),
     sites: results.map((r) => ({ town: r.town, site: r.site, found: r.events.length, sources: r.sources, error: r.error || null })),
+    ...(townsNote ? { note: townsNote } : {}),
   };
 }
 
