@@ -430,7 +430,7 @@ async function preview(pageUrl) {
 
 // ---------- tidy up one event: ages, price, "limited time" ----------
 const WEEKDAY = "(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?";
-const tidyTitle = (t) => String(t).replace(new RegExp(`^[\\s·•|:–—-]+(?:${WEEKDAY}\\b[,.]?\\s+)?`, "i"), "").replace(new RegExp(`^${WEEKDAY},\\s+`, "i"), "").replace(/\s+/g, " ").trim() || String(t);
+const tidyTitle = (t) => String(t).replace(new RegExp(`^[\\s·•|:–—-]+(?:${WEEKDAY}\\b[,.]?\\s+)?`, "i"), "").replace(new RegExp(`^${WEEKDAY},\\s+`, "i"), "").replace(/\s+/g, " ").replace(/[\s.·•|:–—-]+$/, "").trim() || String(t);
 function norm(e) {
   const text = `${e.title} ${e.desc || ""}`.toLowerCase();
   let min = 0, max = 120;

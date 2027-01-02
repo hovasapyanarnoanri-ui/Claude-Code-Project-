@@ -27,7 +27,7 @@ const E = {
  planFail:"Not enough matching ideas for a plan. Try a longer travel time or fewer filters.",planTitle:"{slot} near {place}",stayFor:"About {n} min there",legTo:"{n} min {mode} to the next stop",
  townSites:"Town websites checked",nEvents:"{n} events",noCal:"no calendar found",
  e_notFound:"We couldn't find “{q}”. Check the code and the country, or try a town name.",e_net:"Couldn't reach the map service. Check your connection and try again.",
- e_busy:"The places service is busy right now. Wait a few seconds and search again.",e_loc:"Location is blocked. Type a zip code instead.",
+ e_busy:"The places service is busy right now. Wait a few seconds and search again.",e_fewer:"The map service is busy, so only the bigger places are shown for now. Try again in a few minutes for the full list.",e_loc:"Location is blocked. Type a zip code instead.",
  toastSaved:"Saved. Find it in the Saved tab.",toastRemoved:"Removed from saved",toastHidden:"Hidden. You can bring it back below the list.",toastCopied:"Copied. Paste it in a text or email.",toastNoCopy:"Couldn't copy here.",toastNight:"Nightlife & wine turned on",
  iosInstall:"To install: tap Share, then Add to Home Screen.",close:"Close",
  listHead:"Things to do near {place}",savedHead:"My saved outings",foundWith:"Found with Out & About",
@@ -241,15 +241,37 @@ async function reverse(lat,lon){
 // ---------------- places from OpenStreetMap ----------------
 const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// the free map servers are often busy: ask one, and if it hasn't answered in a few seconds ask the next too; the first answer wins
 async function overpass(q){
- let last;const t0=Date.now();
- for(const url of [...OVERPASS,OVERPASS[0]]){
-  if(url===OVERPASS[0]&&last){if(Date.now()-t0>40000)break;await sleep(2500)}
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
-  try{const j=await getJSON(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ac.signal});return j.elements||[]}
-  catch(x){last=x}finally{clearTimeout(tm)}
- }
- throw last;
+ const ctl=[],body="data="+encodeURIComponent(q);let done=false;
+ const ask=url=>new Promise((ok,no)=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);ctl.push(ac);
+  getJSON(url,{method:"POST",body,headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ac.signal}).then(j=>Array.isArray(j.elements)?ok(j.elements):no(new Error("bad answer")),no).finally(()=>clearTimeout(tm))});
+ try{
+  return await new Promise((ok,no)=>{let left=OVERPASS.length,last;
+   OVERPASS.forEach((url,n)=>setTimeout(()=>{if(done)return;ask(url).then(ok,x=>{last=x;if(--left===0)no(last)})},n*7000));});
+ }finally{done=true;ctl.forEach(c=>c.abort())}
+}
+// when every map server is busy: the bigger places (museums, parks, zoos, libraries...) from Wikidata, so the search still shows something
+const WD_KINDS={Q33506:"museum",Q207694:"museum",Q7075:"library",Q28564:"library",Q22698:"park",Q43501:"zoo",Q2281788:"aquarium",Q194195:"themepark",Q740326:"waterpark",
+ Q24354:"theatre",Q153562:"theatre",Q1007870:"gallery",Q167346:"garden",Q148319:"planetarium",Q41253:"cinema",Q179049:"nature",Q40080:"beach",Q1060829:"music"};
+async function wdPlaces(o,rk){
+ const q=`SELECT ?i ?iLabel ?loc ?k ?site ?img WHERE { SERVICE wikibase:around { ?i wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${o.lon} ${o.lat})"^^geo:wktLiteral. bd:serviceParam wikibase:radius "${Math.min(rk,15).toFixed(1)}". }
+  VALUES ?k { ${Object.keys(WD_KINDS).map(k=>"wd:"+k).join(" ")} } ?i wdt:P31 ?k. FILTER NOT EXISTS { ?i wdt:P576 [] } OPTIONAL { ?i wdt:P856 ?site } OPTIONAL { ?i wdt:P18 ?img }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "${S.lang},en". } } LIMIT 600`;
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),45000);
+ try{
+  const j=await getJSON("https://query.wikidata.org/sparql?format=json&query="+encodeURIComponent(q),{signal:ac.signal});
+  const out=[],seen=new Set();
+  for(const b of j.results.bindings){
+   const qid=b.i.value.split("/").pop(),name=b.iLabel?.value||"",m=b.loc.value.match(/Point\(([-\d.eE]+) ([-\d.eE]+)\)/);
+   if(seen.has(qid)||!m||!name||name===qid)continue;seen.add(qid);
+   const k=KINDS.find(x=>x.id===WD_KINDS[b.k.value.split("/").pop()]);if(!k)continue;
+   let pic="";try{pic=b.img?decodeURIComponent(b.img.value.split("/").pop()).replace(/_/g," "):""}catch{}
+   out.push({id:"wd"+qid,type:"place",pic,qid,name,kind:k.id,group:k.group,min:minAge(k),max:k.max,price:k.price,typical:true,indoor:k.indoor,stay:k.stay,
+    lat:+m[2],lon:+m[1],site:safeUrl(b.site?.value||""),hours:"",osm:"https://www.wikidata.org/wiki/"+qid});
+  }
+  return out;
+ }finally{clearTimeout(tm)}
 }
 // recent results are kept on the phone, so repeat searches are instant and still work when the servers are busy
 const PC_KEY="oa:placeCache";
@@ -259,10 +281,21 @@ async function getPlaces(o,rk){
  const fresh=all.find(c=>c.loc===loc&&c.lang===S.lang&&c.R>=R&&Date.now()-c.t<6*36e5);
  if(fresh)return {items:fresh.items,towns:fresh.towns||[]};
  try{
-  const els=await places(o,rk),items=els.map(placeItem).filter(Boolean),towns=townsOf(els,o);
-  const rest=all.filter(c=>!(c.loc===loc&&c.lang===S.lang));
-  for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items,towns},...rest].slice(0,n)));break}catch{}}
-  return {items,towns};
+  const save=els=>{const items=els.map(placeItem).filter(Boolean),towns=townsOf(els,o),rest=pcAll().filter(c=>!(c.loc===loc&&c.lang===S.lang));
+   for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items,towns},...rest].slice(0,n)));break}catch{}}
+   return {items,towns}};
+  const full=places(o,rk);full.catch(()=>{});
+  let wdP=null;const wdT=setTimeout(()=>{wdP=wdPlaces(o,rk).catch(()=>[])},6000); // ready in case the map servers are slow
+  // don't keep people waiting on a slow map server: after 18 s show the bigger places, and add the full list if it still comes
+  const quick=await Promise.race([full.then(els=>({els}),x=>({x})),sleep(18000).then(()=>null)]);
+  if(quick&&quick.els){clearTimeout(wdT);return save(quick.els)}
+  const old=all.find(c=>c.loc===loc);
+  if(quick&&old)return {items:old.items,towns:old.towns||[],stale:true};
+  clearTimeout(wdT);const wd=await (wdP||wdPlaces(o,rk).catch(()=>[]));
+  if(wd.length)return {items:wd,towns:[],fewer:true,later:quick?null:full.then(save)};
+  if(old)return {items:old.items,towns:old.towns||[],stale:true};
+  let els;try{els=await full}catch(x){throw x}
+  return save(els);
  }catch(x){const old=all.find(c=>c.loc===loc);if(old)return {items:old.items,towns:old.towns||[],stale:true};throw x}
 }
 async function places(o,radiusKm){
@@ -400,23 +433,28 @@ async function search(origin){
   const o=origin,rk=reachKm();
   const evP=/^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([]);
   const wxP=loadWeather(o);
-  let failed=false,stale=false,towns=[];
-  const [pl,ev0]=await Promise.all([
-   getPlaces(o,rk).then(r=>{stale=!!r.stale;towns=r.towns||[];return r.items}).catch(()=>{failed=true;return null}),
+  let failed=false,stale=false,fewer=false,towns=[],later=null;
+  let [pl,ev0]=await Promise.all([
+   getPlaces(o,rk).then(r=>{stale=!!r.stale;fewer=!!r.fewer;towns=r.towns||[];later=r.later;return r.items}).catch(()=>{failed=true;return null}),
    Promise.race([evP,sleep(4000).then(()=>null)])]); // a sleeping free server can take a minute: don't make people wait for it
   const merge=ev=>{const seen=new Set();return [...(pl||[]),...(ev||[])].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes})};
   let counted=false;
   const commit=items=>{if(!counted){hit("search",{country:o.cc||S.country});counted=true}S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}};
   if(pl||(ev0&&ev0.length))commit(merge(ev0));
-  if(failed)err(t("e_busy"),()=>search(o));else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)});
+  if(failed)err(t("e_busy"),()=>search(o));else if(fewer)err(t("e_fewer"),()=>search(o));else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)});
   // events arriving later (the town's own site, then nearby towns, libraries, museums...) join the list as they come
   let evAll=ev0||[];
   const more=ev=>{if(my!==searchNo||!ev.length)return;evAll=[...evAll,...ev];commit(merge(evAll));render();loadPhotos()};
   if(ev0===null)evP.then(more);
-  if(pl&&/^https?:$/.test(location.protocol)){
-   const srcs=[...towns,...venueSources(pl.map(i=>({...i,km:km(o,i)})))];
+  const asked=new Set(),askSources=()=>{
+   if(!pl||!/^https?:$/.test(location.protocol))return;
+   const srcs=[...towns,...venueSources(pl.map(i=>({...i,km:km(o,i)})))].filter(x=>{const h=hostName(x.u);if(asked.has(h))return false;asked.add(h);return true});
    if(srcs.length)townEvents(o,rk,srcs).then(more);
-  }
+  };
+  askSources();
+  // the full map list, when a slow map server answers after the quick list was shown
+  if(later)later.then(r=>{if(my!==searchNo)return;const wd=pl;pl=[...r.items,...wd.filter(w=>!r.items.some(i=>i.qid&&i.qid===w.qid))];towns=r.towns;
+   $("errors").innerHTML="";commit(merge(evAll));render();loadPhotos();askSources()}).catch(()=>{});
   wxP.then(()=>{if(my===searchNo&&S.wx)render()});
   S.shown=24;S.sel=null;S.plan=null;
  }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
