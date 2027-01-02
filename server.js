@@ -104,64 +104,158 @@ async function nearbyTowns(lat, lon, radiusKm, limit) {
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }
 
 // ---------- finding a site's event calendars ----------
+// ---------------- reading a town's website ----------------
+const PR = require("./pagereader");
 const GUESSES = [
   "/RSSFeed.aspx?ModID=58&CID=All-calendar.xml", // CivicPlus city sites (very common in the US)
   "/events/?ical=1", // WordPress "The Events Calendar"
   "/calendar.ics",
+  "/rss/events",
 ];
+// common addresses of an events page, by the site's language
+const PAGE_GUESSES = { en: ["/events", "/calendar", "/community-calendar"], fr: ["/agenda", "/evenements"], de: ["/veranstaltungen", "/termine"], it: ["/eventi", "/agenda"],
+  es: ["/agenda", "/eventos"], pt: ["/agenda", "/eventos"], nl: ["/agenda", "/evenementen"], ru: ["/afisha", "/events"], pl: ["/wydarzenia", "/kalendarz"], sv: ["/evenemang", "/kalender"] };
+function siteLang(host) {
+  const tld = host.split(".").pop();
+  return { fr: "fr", be: "fr", de: "de", at: "de", ch: "de", it: "it", es: "es", mx: "es", ar: "es", co: "es", cl: "es", pe: "es", pt: "pt", br: "pt", nl: "nl", ru: "ru", pl: "pl", se: "sv" }[tld] || "en";
+}
 const abs = (href, base) => { try { return new URL(href.replace(/^webcal:/i, "https:").replace(/&amp;/g, "&"), base).href; } catch { return null; } };
+const EVENT_WORDS = /(events?|calendar|happenings|what'?s[- ]on|exhibitions?|programs? ?(&|and) ?events|storytimes?|ausstellungen|expositions?|exposiciones|mostre|tentoonstellingen|things[- ]to[- ]do|agenda|veranstaltung|termine|kalender|[ée]v[ée]nements?|calendrier|sortir|eventi|manifestazioni|eventos|actividades|calendario|evenementen|uitagenda|afisha|афиша|мероприятия|wydarzenia|evenemang|イベント|行事|活动)/i;
+const NOT_EVENTS = /(permit|apply|application|submit|prevention|rental|reserv|login|sso|signin|minutes|agendas|meetings?|council|board|commission|parking|road|closure|news|policy|privacy|jobs|careers|bid|rfp|\.pdf$|\.docx?$|\.jpe?g$|\.png$|\/Sys\/|\/search)/i;
 
 function linksIn(html, base) {
-  const feeds = new Set(), pages = new Set();
+  const feeds = new Set(), pages = new Map(), baseHost = hostOf(base);
   for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
     const tag = m[0];
     if (/rel=["']?alternate/i.test(tag) && /type=["']?(application\/(rss|atom)\+xml|text\/calendar)/i.test(tag)) {
       const h = tag.match(/href=["']([^"']+)/i); const u = h && abs(h[1], base);
-      if (u && /event|calendar|ical/i.test(u + tag)) feeds.add(u);
+      if (u && /event|calendar|ical|agenda|veranstalt|évén|evento/i.test(u + tag)) feeds.add(u);
     }
   }
-  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi)) {
-    const u = abs(m[1], base); if (!u) continue;
-    const txt = m[2].replace(/<[^>]+>/g, " ");
-    if (/\.ics(\?|$)|ical|icalendar|webcal:|RSSFeed\.aspx\?ModID=58/i.test(m[1])) feeds.add(u);
-    else if (hostOf(u) === hostOf(base) && /(events?|calendar|happenings|what'?s[- ]on|things to do)/i.test(m[1] + " " + txt) && !/\.(pdf|jpg|png|docx?)$/i.test(u)) pages.add(u);
+  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,160}?)<\/a>/gi)) {
+    const u = abs(m[1], base); if (!u || !/^https?:/.test(u)) continue;
+    const txt = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    if (/\.ics(\?|$)|ical|icalendar|webcal:|RSSFeed\.aspx\?ModID=58|trumba\.com\/calendars\/[\w.-]+\.(ics|rss)/i.test(m[1])) { feeds.add(u); continue; }
+    if (/(rss|feed|atom|\.xml)/i.test(m[1]) && EVENT_WORDS.test(m[1] + " " + txt)) { feeds.add(u); continue; }
+    if (hostOf(u) !== baseHost || !EVENT_WORDS.test(m[1] + " " + txt) || /\/(news|newsflash|press|blog)/i.test(new URL(u).pathname)) continue;
+    let score = 0;
+    const path = new URL(u).pathname.toLowerCase();
+    if (EVENT_WORDS.test(path)) score += 3;
+    if (EVENT_WORDS.test(txt)) score += 2;
+    if (/^(events|calendar|event calendar|city calendar|community calendar|calendar of events|all events|upcoming events|things to do|agenda|veranstaltungen|événements|eventi|eventos)$/i.test(txt)) score += 4;
+    if (NOT_EVENTS.test(path) || NOT_EVENTS.test(txt)) score -= 6;
+    if (/\/\d{4}\/\d{1,2}\/\d{1,2}\/|\/event\/[^/]+\/?$|\/events\/[^/]+\/[^/]+/.test(path)) score -= 2; // one event's own page
+    if (score > 0 && (!pages.has(u) || pages.get(u) < score)) pages.set(u, score);
   }
-  return { feeds: [...feeds], pages: [...pages] };
+  return { feeds: [...feeds], pages: [...pages].sort((a, b) => b[1] - a[1]).map((x) => x[0]) };
 }
 
-async function eventsFromSite(site, town) {
-  const found = [], tried = new Set(), sources = new Set();
+// calendar platforms that publish a readable feed somewhere predictable
+function platformFeeds(html, url) {
+  const out = [], origin = new URL(url).origin, today = new Date().toISOString().slice(0, 10);
+  for (const m of html.matchAll(/(?:webName|spudName)\s*:\s*["']([\w.-]+)["']|trumba\.com\/calendars\/([\w.-]+?)(?:\.(?:ics|rss|json)|["'?\/])/gi)) out.push(`https://www.trumba.com/calendars/${m[1] || m[2]}.ics`);
+  if (/tribe-events|the-events-calendar|tribe_events/i.test(html)) out.push(`${origin}/wp-json/tribe/events/v1/events?per_page=50&start_date=${today}`);
+  if (/localist/i.test(html)) {
+    out.push(`${origin}/api/2/events?days=45&pp=100`);
+    for (const m of html.matchAll(/https?:\/\/([\w-]+\.)+[\w-]+(?=\/)(?=[^"']*localist)|https?:\/\/[\w.-]*localist\.com/gi)) try { out.push(`${new URL(m[0]).origin}/api/2/events?days=45&pp=100`); } catch {}
+  }
+  // library calendars: LibCal (Springshare) and BiblioCommons
+  for (const m of html.matchAll(/https?:\/\/([\w-]+)\.libcal\.com/gi)) if (m[1] !== "www") out.push(`https://${m[1]}.libcal.com/ajax/calendar/list?c=-1&date=0000-00-00&perpage=100&page=1&audience=&cats=&camps=&inc=0`);
+  const later = new Date(Date.now() + 31 * DAY).toISOString().slice(0, 10);
+  for (const m of html.matchAll(/https?:\/\/([\w-]+)\.bibliocommons\.com/gi)) if (!/^(www|gateway|static|cdn|api)$/i.test(m[1])) out.push(`https://gateway.bibliocommons.com/v2/libraries/${m[1].toLowerCase()}/events?startDate=${today}&endDate=${later}&limit=100`);
+  return [...new Set(out)];
+}
+
+async function eventsFromSite(site, town, opts = {}) {
+  const found = [], tried = new Set(), sources = new Set(), deadline = Date.now() + 24000;
+  const tz = opts.tzMin;
   const take = (list, src) => { if (list.length) { found.push(...list.map((e) => ({ ...e, town }))); sources.add(src); } };
+  const fetchOk = () => Date.now() < deadline && tried.size < 18;
   async function readFeed(u) {
-    if (tried.has(u) || tried.size > 12) return; tried.add(u);
-    try { const r = await get(u, { timeout: 8000 }); take(parseAny(r.text, r.url), r.url); } catch {}
+    if (tried.has(u) || !fetchOk()) return; tried.add(u);
+    try { const r = await get(u, { timeout: 8000 }); take(parseAny(r.text, r.url, tz), r.url); } catch {}
   }
-  let home;
-  try { home = await get(site, { timeout: 9000 }); } catch { return { site, town, events: [], sources: [], error: "site did not respond" }; }
-  const base = home.url;
-  take(parseAny(home.text, base), base); // the link may itself be a calendar feed
-  const { feeds, pages } = linksIn(home.text, base);
-  await Promise.all(feeds.slice(0, 5).map(readFeed));
-  // look at up to 3 events/calendar pages for feeds and embedded event data
-  for (const p of pages.slice(0, 3)) {
-    if (tried.has(p)) continue; tried.add(p);
-    try {
-      const r = await get(p, { timeout: 8000 });
-      take(parseJsonLd(r.text, r.url), r.url);
-      await Promise.all(linksIn(r.text, r.url).feeds.slice(0, 4).map(readFeed));
-    } catch {}
+  async function readPage(u, depth) {
+    if (tried.has(u) || !fetchOk()) return null; tried.add(u);
+    let r; try { r = await get(u, { timeout: depth ? 8000 : 9000 }); } catch (e) { return depth ? null : { error: true }; }
+    take(parseAny(r.text, r.url, tz), r.url);
+    if (!/<html|<!doctype/i.test(r.text.slice(0, 2000))) return r;
+    await Promise.all(platformFeeds(r.text, r.url).slice(0, 4).map(readFeed));
+    const L = linksIn(r.text, r.url);
+    await Promise.all(L.feeds.slice(0, 5).map(readFeed));
+    return { ...r, pages: L.pages };
   }
-  if (!found.length) await Promise.all(GUESSES.map((g) => readFeed(new URL(g, base).href)));
+  const home = await readPage(site, 0);
+  if (!home || home.error) return { site, town, events: [], sources: [], error: "site did not respond" };
+  // the best-looking events pages first, then a second round from what those pages link to
+  let next = (home.pages || []).slice(0, 4);
+  for (let round = 0; round < 2 && next.length && found.length < 15; round++) {
+    const got = await Promise.all(next.map((p) => readPage(p, round + 1)));
+    next = got.flatMap((g) => (g && g.pages ? g.pages.slice(0, 2) : [])).filter((u) => !tried.has(u)).slice(0, 3);
+  }
+  if (!found.length) await Promise.all(GUESSES.map((g) => readFeed(new URL(g, home.url).href)));
+  if (!found.length) await Promise.all(PAGE_GUESSES[siteLang(hostOf(home.url))].map((g) => readPage(new URL(g, home.url).href, 2)));
   return { site, town, events: found, sources: [...sources] };
 }
 
-// ---------- parsers ----------
-function parseAny(text, url) {
+function parseAny(text, url, tzMin) {
   const t = text.trimStart();
   if (t.startsWith("BEGIN:VCALENDAR")) return parseICS(t, url);
   if (/^<\?xml|^<rss|^<feed/i.test(t)) return parseRSS(t, url);
-  if (/<html|<!doctype/i.test(t.slice(0, 500))) return parseJsonLd(t, url);
+  if (/^[\[{]/.test(t)) { try { return parseEventsJSON(JSON.parse(t), url); } catch { return []; } }
+  if (/<html|<!doctype/i.test(t.slice(0, 2000))) {
+    const ld = parseJsonLd(t, url);
+    if (ld.length >= 2) return ld;
+    const heads = (t.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] + " " + (t.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || [])[1];
+    const p = new URL(url).pathname;
+    const eventsPage = (EVENT_WORDS.test(p) || EVENT_WORDS.test(heads.replace(/<[^>]+>/g, " "))) && !/news|press|blog/i.test(p);
+    const more = PR.parseHtmlEvents(t, url, { tzMin, eventsPage }).map(norm);
+    return more.length ? [...ld, ...more] : ld;
+  }
   return [];
+}
+// events APIs: WordPress "The Events Calendar", Localist, or any list with titles and dates
+function parseEventsJSON(j, url) {
+  if (Array.isArray(j?.events) && j.events[0]?.start_date) return j.events.map((e) => norm({
+    title: PR.decode(String(e.title || "")), start: toLocalISO(e.start_date), end: e.end_date ? toLocalISO(e.end_date) : null, allDay: !!e.all_day,
+    where: [e.venue?.venue, e.venue?.address, e.venue?.city].filter(Boolean).join(", "), lat: +e.venue?.geo_lat || undefined, lon: +e.venue?.geo_lng || undefined,
+    url: e.url || url, desc: String(e.description || "").replace(/<[^>]+>/g, " "), image: e.image?.url || "", free: /^free$/i.test(String(e.cost || "").trim()) || null, src: url,
+  })).filter((e) => e.start);
+  if (Array.isArray(j?.events) && j.events[0]?.event) return j.events.flatMap(({ event: e }) => (e.event_instances || []).slice(0, 3).map(({ event_instance: i }) => norm({
+    title: String(e.title || ""), start: toLocalISO(i.start), end: i.end ? toLocalISO(i.end) : null, allDay: !!i.all_day, where: [e.location_name, e.address].filter(Boolean).join(", "),
+    lat: +e.geo?.latitude || undefined, lon: +e.geo?.longitude || undefined, url: e.localist_url || e.url || url, desc: String(e.description_text || ""), image: e.photo_url || "",
+    free: e.free === true || null, src: url,
+  }))).filter((e) => e.start);
+  if (j?.entities?.events && Array.isArray(j?.events?.items)) { // BiblioCommons
+    const E = j.entities, lib = (url.match(/libraries\/([\w-]+)/) || [])[1] || "";
+    return j.events.items.map((id) => E.events[id]).filter((e) => e && !e.definition?.isCancelled).map((e) => {
+      const d = e.definition, loc = E.locations?.[d.branchLocationId];
+      return norm({ title: String(d.title || ""), start: toLocalISO(d.start), end: d.end ? toLocalISO(d.end) : null, allDay: !/T\d/.test(d.start || ""),
+        where: [loc?.name, d.locationDetails].filter(Boolean).join(", "), url: `https://${lib}.bibliocommons.com/events/${e.id}`,
+        desc: PR.decode(String(d.description || "").replace(/<[^>]+>/g, " ")), image: E.images?.[d.featuredImageId]?.url || "",
+        ages: agesOf((d.audienceIds || []).map((a) => E.eventAudiences?.[a]?.name || "").join(" ")), src: `https://${lib}.bibliocommons.com/` });
+    }).filter((e) => e.start);
+  }
+  if (Array.isArray(j?.results) && j.results[0]?.startdt) return j.results.map((e) => norm({ // LibCal
+    title: PR.decode(String(e.title || "")), start: toLocalISO(e.startdt), end: e.enddt ? toLocalISO(e.enddt) : null, allDay: !!e.all_day,
+    where: [e.location, e.campus, e.calendar].filter(Boolean).join(", "), url: e.url || url, desc: String(e.shortdesc || e.description || "").replace(/<[^>]+>/g, " "),
+    image: e.featured_image || "", ages: agesOf((e.audiences || []).map((a) => a.name).join(" ")), free: /^(|free|0)$/i.test(String(e.registration_cost || "").trim()) ? true : null, src: url,
+  })).filter((e) => e.start);
+  return PR.dataEvents(j, url).map(norm);
+}
+// "Children, Teens" → "0-18"; "Adults (25+)" → "18+"
+function agesOf(names) {
+  const t = names.toLowerCase(); if (!t) return "";
+  let lo = 120, hi = 0;
+  const add = (a, b) => { lo = Math.min(lo, a); hi = Math.max(hi, b); };
+  if (/bab|infant|toddler|preschool|early|lapsit|0-5|birth/.test(t)) add(0, 5);
+  if (/child|kid|famil|elementary|school age|tween|juvenile|youth|k-5|grades? ?[k1-5]/.test(t)) add(/famil/.test(t) ? 0 : 3, /famil/.test(t) ? 120 : 12);
+  if (/teen|middle|high school|young adult|ya\b|12-18|grades? ?[6-9]/.test(t)) add(12, 18);
+  if (/new adult|18-24|college/.test(t)) add(18, 26);
+  if (/adult|all ages|everyone|general/.test(t)) add(/all ages|everyone|general/.test(t) ? 0 : 18, 120);
+  if (/senior|older adult|55\+|60\+/.test(t)) add(55, 120);
+  if (lo > hi) return "";
+  return hi >= 120 ? `${lo}+` : `${lo}-${hi}`;
 }
 
 const unxml = (s = "") => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -173,6 +267,7 @@ const tagIn = (xml, name) => { const m = xml.match(new RegExp(`<${name}\\b[^>]*>
 // RSS / Atom. Only items that carry an event date are used, so news feeds are ignored.
 function parseRSS(xml, url) {
   const out = [];
+  const feedIsEvents = /event|calendar|agenda|veranstalt|évén|evento|happening|what'?s on/i.test(url + " " + unxml(tagIn(xml.split(/<(item|entry)\b/i)[0], "title")));
   const items = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].map((m) => m[0]);
   for (const it of items) {
     const title = unxml(tagIn(it, "title"));
@@ -196,8 +291,17 @@ function parseRSS(xml, url) {
       const tm = desc.match(/Event time:\s*([0-9: ]+[AP]M)(?:\s*-\s*([0-9: ]+[AP]M))?/i);
       if (m) { start = joinDT(m[1], tm?.[1]); end = m[2] ? joinDT(m[2], tm?.[2]) : tm?.[2] ? joinDT(m[1], tm[2]) : null; allDay = !tm; }
     }
-    if (!title || !start) continue;
     const rawHtml = (tagIn(it, "description") || tagIn(it, "content:encoded") || tagIn(it, "content")).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
+    if (!start && feedIsEvents) { // event date written inside the description: <time datetime> or "Date: ..."
+      const tm = [...rawHtml.matchAll(/<time[^>]*datetime=["']([^"']+)/gi)];
+      if (tm.length) { start = toLocalISO(tm[0][1]); end = tm[1] ? toLocalISO(tm[1][1]) : null; allDay = !/T\d/.test(tm[0][1]); }
+      else {
+        const lab = desc.match(/(?:^|\n|\s)(?:event )?(?:dates?|when|fecha|datum|quand|data|wann)\s*:\s*([^\n]{4,80})/i);
+        const w = lab && PR.readRange(lab[1], !/\.(uk|au|nz|ie|fr|de|it|es|nl|pt|br|mx|ar)$/.test(hostOf(url)));
+        if (w) { start = w.start; end = w.end || null; allDay = w.allDay; }
+      }
+    }
+    if (!title || !start) continue;
     const image = (it.match(/<(?:media:content|media:thumbnail)\b[^>]*\burl=["']([^"']+)/i) || it.match(/<enclosure\b(?=[^>]*type=["']image)[^>]*\burl=["']([^"']+)/i) || rawHtml.match(/<img\b[^>]*\bsrc=["']([^"']+)/i) || [])[1] || "";
     out.push(norm({ title, start, end, allDay, where: where || (desc.match(/Location:\s*([^\n]+)/i) || [])[1] || "", url: link ? abs(link, url) : url, desc, image: image ? abs(image, url) : "", src: url }));
   }
@@ -293,7 +397,7 @@ function parseJsonLd(html, url) {
       if (o["@graph"]) walk(o["@graph"]);
       if (o.itemListElement) walk(o.itemListElement.map((x) => x.item || x));
       const type = [].concat(o["@type"] || []).join(" ");
-      if (/Event\b|Festival|Exhibition/.test(type) && o.name && o.startDate) {
+      if (/Event\b|Festival|Exhibition/.test(type) && o.name && o.startDate && !/T\d{2}:\d{2}:(?!00)\d{2}/.test(String(o.startDate))) {
         const loc = [].concat(o.location || [])[0] || {};
         const addr = typeof loc.address === "string" ? loc.address : [loc.address?.streetAddress, loc.address?.addressLocality].filter(Boolean).join(", ");
         const offer = [].concat(o.offers || [])[0] || {};
@@ -377,20 +481,28 @@ async function cityEvents(params) {
   const days = Math.min(+params.get("days") || 30, 60);
   if (!isFinite(lat) || !isFinite(lon)) throw new Error("lat/lon needed");
   const extra = params.getAll("site").filter((s) => /^https?:\/\//i.test(s)).slice(0, 5);
+  // towns and venues (libraries, museums, theatres) the app found on the map near the search
+  let given = [];
+  try { given = JSON.parse(params.get("src") || "[]"); } catch {}
+  given = (Array.isArray(given) ? given : []).slice(0, 14).map((x) => ({
+    name: String(x?.n || "").slice(0, 80), site: String(x?.u || ""), lat: +x?.la, lon: +x?.lo, venue: x?.t === "v",
+  })).filter((x) => x.name && /^https?:\/\/[^\s]+$/i.test(x.site) && x.site.length < 300 && isFinite(x.lat) && isFinite(x.lon) && km({ lat, lon }, x) <= radius + 10);
   let townsNote = null;
-  const towns = await cached(`towns:${lat.toFixed(2)},${lon.toFixed(2)},${Math.round(radius)}`, () => nearbyTowns(lat, lon, radius, 6)).catch((e) => { townsNote = e.message; return []; });
-  const targets = [...extra.map((s) => ({ name: hostOf(s), site: s, lat, lon, km: 0, mine: true })), ...towns];
+  const towns = given.length ? [] : await cached(`towns:${lat.toFixed(2)},${lon.toFixed(2)},${Math.round(radius)}`, () => nearbyTowns(lat, lon, radius, 6)).catch((e) => { townsNote = e.message; return []; });
+  const seenHost = new Set();
+  const targets = [...extra.map((s) => ({ name: hostOf(s), site: s, lat, lon, km: 0, mine: true })), ...towns, ...given]
+    .filter((t) => { const h = hostOf(t.site); if (!h || seenHost.has(h)) return false; seenHost.add(h); return true; });
   const results = await Promise.all(targets.map((t) =>
-    cached("site:" + t.site, () => eventsFromSite(t.site, t.name)).then((r) => ({ ...r, town: t.name, lat: t.lat, lon: t.lon, mine: !!t.mine }))
+    cached("site:" + t.site, () => eventsFromSite(t.site, t.name, { tzMin: Math.round(lon / 15) * 60 })).then((r) => ({ ...r, town: t.name, lat: t.lat, lon: t.lon, mine: !!t.mine, venue: !!t.venue }))
       .catch(() => ({ site: t.site, town: t.name, events: [], sources: [], error: "could not read" }))));
   const now = Date.now(), endWindow = now + days * DAY;
   const seen = new Set(), events = [];
   for (const r of results) for (const e of r.events) {
     const s = new Date(e.start).getTime(), en = e.end ? new Date(e.end).getTime() : s + 3 * 3600e3;
     if (!(en >= now - 3600e3 && s <= endWindow)) continue;
-    const k = (e.title + e.start).toLowerCase();
+    const k = (e.title + e.start.slice(0, 10)).toLowerCase(); // the same event read from two pages
     if (seen.has(k)) continue; seen.add(k);
-    events.push({ ...e, town: r.town, townLat: r.lat, townLon: r.lon });
+    events.push({ ...e, town: r.town, townLat: r.lat, townLon: r.lon, ...(r.venue ? { where: e.where || r.town } : {}) });
   }
   events.sort((a, b) => (a.start < b.start ? -1 : 1));
   return {
@@ -477,4 +589,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 if (require.main === module) server.listen(PORT, () => console.log(`Out & About is running: open http://localhost:${PORT}`));
-module.exports = { server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents, pageImage, preview };
+module.exports = { server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents, eventsFromSite, parseAny, pageImage, preview };

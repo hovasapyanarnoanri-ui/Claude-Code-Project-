@@ -23,6 +23,8 @@ It installs on a phone like an app (an icon on the home screen) and keeps workin
 |---|---|
 | `public/` | The app itself: `index.html`, `app.css`, `app.js`, translations in `i18n/`, icons, `manifest.webmanifest` and `sw.js` (offline support) |
 | `server.js` | A small Node server: serves `public/` and reads town event calendars (`/api/city-events`) |
+| `pagereader.js` | Reads events from ordinary web pages (used by `server.js`) |
+| `tools/build-cloudflare.js` | Rebuilds the Cloudflare copy in `functions/` from `server.js` and `pagereader.js` |
 | `render.yaml` | Settings for free hosting on Render |
 | `artifact/` | The earlier Claude-artifact versions (need a Claude account; kept for reference) |
 
@@ -125,14 +127,25 @@ With no code set, the app sends nothing to GoatCounter.
 
 ## How town events are found
 
-1. `server.js` looks up the towns within your travel range that have an official website (OpenStreetMap, then Wikidata).
-2. On each website it looks for an events calendar: iCal (`.ics`) feeds, calendar RSS feeds (including CivicPlus,
-   which many US city sites use), WordPress event calendars, and schema.org event data built into event pages.
-   Plain news feeds are skipped. Only items with an event date count.
-3. Repeating events (weekly storytime, etc.) are listed by their next date, with "+ N more dates".
-4. Each event is tagged **Today** and/or **Limited time** (runs over several days, or says "pop-up", "through …",
-   "limited time"). Ages and "free" are read from the event's wording.
-5. Results are cached for an hour. Each visitor is limited to 40 searches per 10 minutes.
+1. **Where to look.** The app's own map lookup finds the towns nearby that list an official website, plus the
+   nearest libraries, museums, arts centres and theatres with a website, and sends them to `server.js`.
+   The server also finds the searched town itself (OpenStreetMap, the address service, then Wikidata).
+2. **Calendar platforms read directly:** iCal (`.ics`) feeds, calendar RSS feeds (CivicPlus, Boston-style feeds),
+   Trumba, Localist, WordPress "The Events Calendar", LibCal and BiblioCommons (library calendars), and
+   schema.org event data.
+3. **Any other events page.** `pagereader.js` reads ordinary "Events" and "Calendar" pages: it finds the dates on
+   the page (in English, Spanish, French, German, Italian, Portuguese, Dutch and Russian) and the titled link
+   next to each one. It also reads event lists kept inside a page's scripts. It looks for the events page from
+   the site's links, and tries the usual addresses (`/events`, `/agenda`, `/veranstaltungen`…) in the site's language.
+4. **News is never an event.** Links to news, press releases and blog posts are skipped, a page's own events list
+   is only trusted on pages about events, and times written to the second (when something was posted) are ignored.
+5. Sites that refuse the app's visitor name are left alone; it doesn't pretend to be a browser.
+6. Repeating events are listed by their next date. Each event is tagged **Today** and/or **Limited time**;
+   ages (including library audiences like "Teens") and "free" are read from the event.
+7. Results are cached for an hour. Each visitor is limited to 40 event requests per 10 minutes (a search uses two).
+
+The Cloudflare copy in `functions/` is made from `server.js` and `pagereader.js`: after changing either, run
+`node tools/build-cloudflare.js`.
 
 ## Good to know
 

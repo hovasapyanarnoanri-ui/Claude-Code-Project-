@@ -257,19 +257,37 @@ function pcAll(){try{return JSON.parse(localStorage.getItem(PC_KEY)||"[]")}catch
 async function getPlaces(o,rk){
  const R=Math.round(Math.min(rk,40)*1000),loc=o.lat.toFixed(3)+","+o.lon.toFixed(3),all=pcAll();
  const fresh=all.find(c=>c.loc===loc&&c.lang===S.lang&&c.R>=R&&Date.now()-c.t<6*36e5);
- if(fresh)return {items:fresh.items};
+ if(fresh)return {items:fresh.items,towns:fresh.towns||[]};
  try{
-  const items=(await places(o,rk)).map(placeItem).filter(Boolean);
+  const els=await places(o,rk),items=els.map(placeItem).filter(Boolean),towns=townsOf(els,o);
   const rest=all.filter(c=>!(c.loc===loc&&c.lang===S.lang));
-  for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items},...rest].slice(0,n)));break}catch{}}
-  return {items};
- }catch(x){const old=all.find(c=>c.loc===loc);if(old)return {items:old.items,stale:true};throw x}
+  for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items,towns},...rest].slice(0,n)));break}catch{}}
+  return {items,towns};
+ }catch(x){const old=all.find(c=>c.loc===loc);if(old)return {items:old.items,towns:old.towns||[],stale:true};throw x}
 }
 async function places(o,radiusKm){
  const R=Math.round(Math.min(radiusKm,40)*1000);
  const seen=new Set(),parts=KINDS.filter(k=>{if(seen.has(k.filter))return false;seen.add(k.filter);return true}).map(k=>`nwr${k.filter}["name"](around:${R},${o.lat},${o.lon});`);
+ parts.push(`nwr["place"~"^(city|town|village|suburb)$"]["name"]["website"](around:${R},${o.lat},${o.lon});`);
  const q=`[out:json][timeout:45];(${parts.join("")});out center tags 1500;`;
  return overpass(q);
+}
+// nearby towns with a website, nearest first: their event calendars are read by the server
+function townsOf(els,o){
+ const out=[],seen=new Set();
+ for(const e of els){const tg=e.tags||{};if(!tg.place)continue;
+  let u=tg.website||tg["contact:website"]||"";u=safeUrl(/^https?:\/\//i.test(u)?u:"https://"+u);if(!u)continue;
+  const h=hostName(u);if(seen.has(h))continue;seen.add(h);
+  const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)continue;
+  out.push({n:String(tg["name:"+S.lang]||tg.name).slice(0,80),u,la:+lat.toFixed(4),lo:+lon.toFixed(4),k:km(o,{lat,lon})});}
+ return out.sort((a,b)=>a.k-b.k).slice(0,6).map(({k,...t})=>({...t,t:"t"}));
+}
+// libraries, museums, arts centres and theatres list their own events: the nearest few with a website
+function venueSources(items){
+ const pick=(kinds,n)=>items.filter(i=>i.type==="place"&&i.site&&kinds.includes(i.kind)).sort((a,b)=>a.km-b.km).slice(0,n);
+ const seen=new Set();
+ return [...pick(["library"],4),...pick(["arts","theatre","museum","planetarium"],4)].filter(i=>{const h=hostName(i.site);if(seen.has(h))return false;seen.add(h);return true})
+  .map(i=>({n:i.name.slice(0,80),u:i.site,la:+i.lat.toFixed(4),lo:+i.lon.toFixed(4),t:"v"}));
 }
 function kindOf(tg){
  for(const k of KINDS){
@@ -358,10 +376,12 @@ const noteUrl=(p,z=19)=>`https://www.openstreetmap.org/note/new?lat=${(+p.lat).t
 
 // ---------------- town events (needs the small helper server) ----------------
 const PRICE_CAP=[0,15,40,100,Infinity];
-async function townEvents(o,radiusKm){
+async function townEvents(o,radiusKm,srcs){
  const qs=new URLSearchParams({lat:o.lat.toFixed(4),lon:o.lon.toFixed(4),km:Math.max(3,Math.min(radiusKm,40)).toFixed(1),days:30});
+ if(srcs&&srcs.length)qs.set("src",JSON.stringify(srcs));else if(srcs)return [];
  let j;try{j=await getJSON(apiUrl("city-events?"+qs))}catch{return []}
- S.sites=(j.sites||[]).map(s=>({town:String(s.town||""),site:safeUrl(s.site),found:+s.found||0}));store.set("sites",S.sites);
+ const got=(j.sites||[]).map(s=>({town:String(s.town||""),site:safeUrl(s.site),found:+s.found||0}));
+ S.sites=[...(srcs?S.sites||[]:[]),...got].filter((s,n,a)=>a.findIndex(x=>x.site===s.site)===n);store.set("sites",S.sites);
  return (j.events||[]).map((e,n)=>{
   const exact=isFinite(e.lat)&&isFinite(e.lon);
   const tier=e.free?0:e.price!=null?PRICE_CAP.findIndex(c=>e.price<=c):null;
@@ -380,16 +400,23 @@ async function search(origin){
   const o=origin,rk=reachKm();
   const evP=/^https?:$/.test(location.protocol)?townEvents(o,rk):Promise.resolve([]);
   const wxP=loadWeather(o);
-  let failed=false,stale=false;
+  let failed=false,stale=false,towns=[];
   const [pl,ev0]=await Promise.all([
-   getPlaces(o,rk).then(r=>{stale=!!r.stale;return r.items}).catch(()=>{failed=true;return null}),
+   getPlaces(o,rk).then(r=>{stale=!!r.stale;towns=r.towns||[];return r.items}).catch(()=>{failed=true;return null}),
    Promise.race([evP,sleep(4000).then(()=>null)])]); // a sleeping free server can take a minute: don't make people wait for it
   const merge=ev=>{const seen=new Set();return [...(pl||[]),...(ev||[])].filter(i=>{const k=i.name+"|"+i.kind+"|"+(i.date||"");if(seen.has(k))return false;seen.add(k);i.km=km(o,i);i.mins=travelMin(i.km);return i.mins<=S.minutes})};
   let counted=false;
   const commit=items=>{if(!counted){hit("search",{country:o.cc||S.country});counted=true}S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}};
   if(pl||(ev0&&ev0.length))commit(merge(ev0));
   if(failed)err(t("e_busy"),()=>search(o));else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)});
-  if(ev0===null)evP.then(ev=>{if(my!==searchNo||!ev.length)return;commit(merge(ev));render();loadPhotos()});
+  // events arriving later (the town's own site, then nearby towns, libraries, museums...) join the list as they come
+  let evAll=ev0||[];
+  const more=ev=>{if(my!==searchNo||!ev.length)return;evAll=[...evAll,...ev];commit(merge(evAll));render();loadPhotos()};
+  if(ev0===null)evP.then(more);
+  if(pl&&/^https?:$/.test(location.protocol)){
+   const srcs=[...towns,...venueSources(pl.map(i=>({...i,km:km(o,i)})))];
+   if(srcs.length)townEvents(o,rk,srcs).then(more);
+  }
   wxP.then(()=>{if(my===searchNo&&S.wx)render()});
   S.shown=24;S.sel=null;S.plan=null;
  }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
