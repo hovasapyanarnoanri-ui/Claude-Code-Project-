@@ -452,6 +452,8 @@ async function preview(pageUrl) {
 }
 
 // ---------- tidy up one event: ages, price, "limited time" ----------
+const WEEKDAY = "(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?";
+const tidyTitle = (t) => String(t).replace(new RegExp(`^[\\s·•|:–—-]+(?:${WEEKDAY}\\b[,.]?\\s+)?`, "i"), "").replace(new RegExp(`^${WEEKDAY},\\s+`, "i"), "").replace(/\s+/g, " ").trim() || String(t);
 function norm(e) {
   const text = `${e.title} ${e.desc || ""}`.toLowerCase();
   let min = 0, max = 120;
@@ -469,13 +471,14 @@ function norm(e) {
   const span = en ? (en - s) / DAY : 0;
   const limited = span >= 1.5 || /\b(limited time|pop-?up|for one weekend|this season only|(on view|runs|open) (through|until)|exhibit(ion)? (closes|ends))\b/.test(text);
   return {
-    title: e.title.slice(0, 160), start: e.start, end: e.end || null, allDay: !!e.allDay, where: (e.where || "").slice(0, 160),
+    title: tidyTitle(e.title).slice(0, 160), start: e.start, end: e.end || null, allDay: !!e.allDay, where: (e.where || "").slice(0, 160),
     lat: e.lat, lon: e.lon, url: e.url, desc: (e.desc || "").replace(/^(Event dates?|Event times?|Location):[^\n]*$/gim, "").replace(/\s+/g, " ").trim().slice(0, 280),
     min, max, free, price: e.price ?? null, currency: e.currency || null, limited, source: hostOf(e.src), image: safeImage(e.image, e.src) || null,
   };
 }
 
 // ---------- the API ----------
+const NOT_FUN = /^\W*(cancell?ed|postponed|closed|rescheduled|annul[ée]|abgesagt|cancelad[oa]|annullat[oa])\b|\b(meeting|commission|committee|subcommittee|board of|(?:city|town|county|village|borough|district|neighbou?rhood|youth|parish) council|council (?:meeting|session|workshop|retreat|reorgani[sz]ation)|hearing|advisory|task force|public comment|work session|study session|agenda|closed session|city hall closed|offices? closed|facilities closed|holiday closure|sitzung|gemeinderat|conseil municipal|pleno|seduta|consiglio comunale|заседание)\b|\bauthority\s*$/i;
 async function cityEvents(params) {
   const lat = +params.get("lat"), lon = +params.get("lon"), radius = Math.max(1, Math.min(+params.get("km") || 20, 60));
   const days = Math.min(+params.get("days") || 30, 60);
@@ -500,6 +503,7 @@ async function cityEvents(params) {
   for (const r of results) for (const e of r.events) {
     const s = new Date(e.start).getTime(), en = e.end ? new Date(e.end).getTime() : s + 3 * 3600e3;
     if (!(en >= now - 3600e3 && s <= endWindow)) continue;
+    if (NOT_FUN.test(e.title)) continue; // cancelled, or a government meeting: not a thing to do
     const k = (e.title + e.start.slice(0, 10)).toLowerCase(); // the same event read from two pages
     if (seen.has(k)) continue; seen.add(k);
     events.push({ ...e, town: r.town, townLat: r.lat, townLon: r.lon, ...(r.venue ? { where: e.where || r.town } : {}) });
