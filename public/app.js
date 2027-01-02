@@ -454,13 +454,13 @@ async function loadStreet(){
   const want=v.filter(i=>{if(i.type!=="place"||i.photo||i.st)return false;
    if((!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0))return true;
    return (i.stWait=(i.stWait||0)+1)>2}); // still waiting on the other ways after a few rounds: go ahead
-  for(const i of want){const c=PH["s:"+i.id];if(c!==undefined){i.st=1;if(c&&c.s){i.photo=c;found++}else if(!i.mapc){i.mapc=1;found++}}}
+  for(const i of want){const c=PH["s2:"+i.id];if(c!==undefined){i.st=1;if(c&&c.s){i.photo=c;found++}else if(!i.mapc){i.mapc=1;found++}}}
   const todo=want.filter(i=>!i.st).slice(0,30);let k=0;
   const worker=async()=>{while(k<todo.length&&!stOff){const i=todo[k++];i.st=1;
    try{const j=await getJSON(apiUrl(`street-photo?lat=${(+i.lat).toFixed(5)}&lon=${(+i.lon).toFixed(5)}&r=${BIG_AREA.includes(i.kind)?250:100}`));
     const ok=/^https:\/\/[^\s"'<>]+$/.test(j.image||"");
     const ph=ok?{s:j.image,a:String(j.credit||"").slice(0,60),l:String(j.license||"").slice(0,30),p:/^https:\/\//.test(j.page||"")?j.page:"",st:1}:null;
-    if(!j.expires)PH["s:"+i.id]=ph||0; // Mapillary's picture addresses expire, so those are asked again next time
+    if(!j.expires)PH["s2:"+i.id]=ph||0; // Mapillary's picture addresses expire, so those are asked again next time
     if(ph&&!i.photo){i.photo=ph;found++}else if(!ph){i.mapc=1;found++}}
    catch(x){i.mapc=1;found++;if(x.status===404||x.status===405)stOff=true;else if(x.status===429)break}}};
   const k0=todo.length;todo.length=Math.min(todo.length,1);await worker(); // one first: an older server without street photos answers "not found" once
