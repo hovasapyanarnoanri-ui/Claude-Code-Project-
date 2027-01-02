@@ -249,3 +249,27 @@ header.compact .vibes{padding-bottom:12px}
 .wx .link{color:inherit}
 @media (prefers-color-scheme:dark){.wx{background:#1d2a40;color:#cfe0ff}}
 #addPlace{text-decoration:none}
+
+/* ---- event covers: the event's own picture, else a drawn cover with the date ---- */
+.cover.hasph,.cover.ev{height:150px}
+@supports (aspect-ratio:1){.cover.hasph,.cover.ev{height:auto;aspect-ratio:16/9;max-height:230px}}
+.mini .cover.hasph,.mini .cover.ev{aspect-ratio:auto;height:96px}
+.cover .ph{background:#e9e6de}
+.evart{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:14px 18px;color:#fff;
+ background:linear-gradient(135deg,var(--a));background-image:radial-gradient(circle at 88% 115%,rgba(255,255,255,.22) 0 34%,transparent 35%),radial-gradient(circle at 105% -10%,rgba(255,255,255,.14) 0 28%,transparent 29%),linear-gradient(135deg,var(--a))}
+.evday{display:flex;flex-direction:column;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.15);font:600 20px/1.1 Fredoka,"Nunito Sans",sans-serif}
+.evday small{font:800 12px/1.2 "Nunito Sans",sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.92}
+.evday b{font:600 52px/1 Fredoka,"Nunito Sans",sans-serif;margin:2px 0}
+.evwhere{font-size:13px;font-weight:700;opacity:.95;max-width:75%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cover.ev .big{opacity:.35}
+.cover.ev:not(.hasph) .dtile{display:none}
+.cover.ev:not(.hasph) .badges{inset-inline-start:auto;inset-inline-end:12px;justify-content:flex-end;max-width:60%}
+.cover.hasph .evart{visibility:hidden}
+.mini .evart{padding:8px 12px}.mini .evday b{font-size:32px}.mini .evday small:last-child{display:none}
+/* photo credit: small, bottom corner, never over the date or the heart */
+.phcred{top:auto;bottom:8px;inset-inline-start:auto;inset-inline-end:8px;max-width:50%;font-size:10.5px;opacity:.9}
+.dtile~.badges{max-width:calc(50% - 70px)}
+@media(max-width:700px){.cover.hasph,.cover.ev{max-height:210px}.evday b{font-size:46px}}
+.evnow{font:600 24px/1.15 Fredoka,"Nunito Sans",sans-serif;max-width:80%}
+.mini .evnow{font-size:17px}
+.cover.ev:not(.hasph){max-height:none}@supports (aspect-ratio:1){.cover.ev:not(.hasph){aspect-ratio:2.3/1}}.mini .cover.ev:not(.hasph){aspect-ratio:auto;height:96px}

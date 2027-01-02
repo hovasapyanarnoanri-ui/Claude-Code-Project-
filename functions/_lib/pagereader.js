@@ -201,6 +201,27 @@ function cleanTitle(t, dateText) {
 // ---------------- the reader ----------------
 const NAV = /^(close|open|toggle|expand|collapse|skip|cancel|zoom|sign up|register now|book now|reserve|log ?in|view online|watch( live| online)?|live ?stream|agenda|minutes|packet|video|read more|more|learn more|details|view( all| more| details| event)?|see (all|more)|calendar|events?|more info(rmation)?|register|rsvp|tickets?|buy tickets|add to (my )?calendar|google|outlook|ical|share|next|previous|prev|back|home|menu|search|print|subscribe|submit an event|today|month|week|list|day|\d+|en savoir plus|plus|mehr|weiterlesen|leer más|ver más|más información|scopri di più|leggi tutto|saiba mais|lees meer|подробнее)$/i;
 
+// a card's picture: <img> (src, lazy-load data-src or srcset) or a CSS background, never an icon or a data: stub
+function imgSrc(k) {
+  const a = k.attrs || {};
+  let u = "";
+  if (k.tag === "img" || k.tag === "source") {
+    if ((+a.width && +a.width < 120) || (+a.height && +a.height < 80)) return "";
+    if (/logo|icon|avatar|badge|sprite|emoji|share|social/i.test((a.class || "") + " " + (a.alt || ""))) return "";
+    const set = a.srcset || a["data-srcset"] || "";
+    if (set) {
+      const c = set.split(/,\s+/).map((x) => { const [s, d] = x.trim().split(/\s+/); return { s, w: parseInt(d) || 0 }; }).filter((x) => x.s);
+      u = (c.filter((x) => x.w >= 600).sort((p, q) => p.w - q.w)[0] || c.sort((p, q) => q.w - p.w)[0] || {}).s || "";
+    }
+    const direct = a["data-src"] || a["data-lazy-src"] || a["data-original"] || a.src || "";
+    if (!u || (direct && !/^data:/i.test(direct) && !set)) u = direct || u;
+  } else {
+    const m = String(a.style || "").match(/background(?:-image)?\s*:[^;]*url\(\s*['"]?([^'")]+)/i);
+    u = m ? m[1] : a["data-bg"] || a["data-background-image"] || "";
+  }
+  if (!u || /^data:/i.test(u) || /\.(svg|ico|gif)(\?|#|$)|logo|icon|sprite|placeholder|spacer|blank\./i.test(u)) return "";
+  return u;
+}
 function parseHtmlEvents(html, pageUrl, opts = {}) {
   let { usStyle } = opts;
   let root;
@@ -297,13 +318,13 @@ function parseHtmlEvents(html, pageUrl, opts = {}) {
     // a second date in the same block is the end date ("Jan 9 – Feb 20")
     const others = findAll(block, (k) => k !== de && dateEls.includes(k));
     const endD = when.end ? { start: when.end } : others.length === 1 ? readDate(text(others[0]) || others[0].attrs.datetime, usStyle) : null;
-    const img = find(block, (k) => k.tag === "img" && (k.attrs.src || k.attrs["data-src"]));
+    const img = find(block, (k) => !!imgSrc(k));
     const loc = find(block, (k) => /\b(location|venue|place|address|lieu|ort|luogo|lugar)\b/i.test(k.attrs.class || ""));
     const desc = find(block, (k) => k.tag === "p" && text(k).length > 40 && !looksLikeDate(text(k), usStyle));
     if (/\bnews\b|\bpress\b|\bblog\b/i.test((block.attrs.class || "") + " " + (block.parent?.attrs.class || ""))) continue;
     items.push({ title: cleanTitle(title.replace(/\s+/g, " ").trim(), text(de)), start: when.start, allDay: when.allDay, end: endD && endD.start > when.start ? endD.start : null,
       url: absUrl(link.attrs.href) || pageUrl, where: loc ? text(loc).slice(0, 160) : "", desc: desc ? text(desc).slice(0, 400) : "",
-      image: img ? absUrl(img.attrs.src || img.attrs["data-src"]) : "" });
+      image: img ? absUrl(imgSrc(img)) : "" });
   }
   // trust it only as a list: at least 2 events that link to different pages
   if (new Set(items.map((i) => i.url)).size >= 2) items.forEach((e) => push(e));

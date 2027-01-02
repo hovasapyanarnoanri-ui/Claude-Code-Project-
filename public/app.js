@@ -351,6 +351,21 @@ function phSave(){const ks=Object.keys(PH);if(ks.length>900)for(const k of ks.sl
 const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.textContent||"").replace(/\s+/g," ").trim().slice(0,70);
 function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&(!i.photo||i.photo.w)){i.photo=f;n++}}return n} // Commons photos win over website pictures
 // the main picture on the place's (or event's) own website, the one shown when its link is shared
+// a picture that won't load: remember it, and show the drawn cover instead
+function phFail(img){const src=img.getAttribute("src"),box=img.parentNode;for(const i of S.items)if(i.photo&&i.photo.s===src){i.photo=null;i.pv=1;i.noPic=1}
+ if(box){box.classList.remove("hasph");box.querySelector(".phcred")?.remove()}img.remove()}
+window.phFail=phFail;
+// events without a picture: drop one picture shared by many different events (a site's logo), then borrow the photo of the place it's at
+function eventPhotos(){
+ const ev=S.items.filter(i=>i.type==="event"),by={};
+ for(const i of ev)if(i.photo&&i.photo.w)(by[i.photo.s]||=new Set()).add(i.name);
+ for(const i of ev)if(i.photo&&i.photo.w&&by[i.photo.s].size>=3){i.photo=null;i.noPic=1}
+ const places={};for(const i of S.items)if(i.type==="place"&&i.photo&&!i.photo.w)places[i.name.toLowerCase()]=i.photo;
+ const keys=Object.keys(places);if(!keys.length)return;
+ for(const i of ev){if(i.photo)continue;
+  const names=[i.venue,i.town].map(x=>String(x||"").split(/[,(–—|]/)[0].trim().toLowerCase()).filter(x=>x.length>3);
+  for(const n of names){const k=places[n]?n:keys.find(k=>k.length>5&&(n.startsWith(k)||k.startsWith(n)));if(k){i.photo={...places[k]};break}}}
+}
 const hostName=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch{return ""}};
 const webPhoto=(src,page)=>/^https:\/\/[^\s"'<>]+$/.test(src||"")?{s:src,a:hostName(page),l:"",p:page,w:1}:null;
 let pvBusy=false,pvOff=false,pvTimer,pvDraw;
@@ -359,7 +374,7 @@ async function loadPreviews(){
  if(pvBusy||pvOff||!S.origin||!/^https?:$/.test(location.protocol))return;pvBusy=true;let found=0;
  const drawSoon=()=>{found++;clearTimeout(pvDraw);pvDraw=setTimeout(render,700)};
  try{
-  const v=visible(),want=v.slice(0,S.shown+12).filter(i=>!i.photo&&i.site&&!i.pv);
+  const v=visible(),want=v.slice(0,S.shown+12).filter(i=>!i.photo&&i.site&&!i.pv&&!i.noPic);
   for(const i of want){const c=PH["w:"+i.site];if(c!==undefined){i.pv=1;const p=c&&webPhoto(c,i.site);if(p){i.photo=p;drawSoon()}}}
   const todo=want.filter(i=>!i.pv).slice(0,36);let k=0;
   const worker=async()=>{while(k<todo.length&&!pvOff){const i=todo[k++];i.pv=1;
@@ -392,7 +407,7 @@ async function loadPhotos(){
   if(applyPhotos(want)){try{store.set("items",S.items.slice(0,900))}catch{}render()}
  }finally{phBusy=false}
 }
-const photoHtml=i=>i.photo?`<img class="ph" src="${esc(i.photo.s)}" alt="" loading="lazy" referrerpolicy="no-referrer">${i.photo.p?`<a class="phcred" href="${esc(i.photo.p)}" target="_blank" rel="noopener">© ${esc(i.photo.a||"Wikimedia Commons")}${i.photo.l?" · "+esc(i.photo.l):""}</a>`:""}`:"";
+const photoHtml=i=>i.photo?`<img class="ph" src="${esc(i.photo.s)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="phFail(this)">${i.photo.p?`<a class="phcred" href="${esc(i.photo.p)}" target="_blank" rel="noopener">© ${esc(i.photo.a||"Wikimedia Commons")}${i.photo.l?" · "+esc(i.photo.l):""}</a>`:""}`:"";
 document.addEventListener("error",e=>{const x=e.target;if(x&&x.classList&&x.classList.contains("ph")){x.nextElementSibling?.classList.contains("phcred")&&x.nextElementSibling.remove();x.remove()}},true);
 
 // ---------------- weather: on rainy, snowy, very hot or freezing days indoor ideas come first ----------------
@@ -551,11 +566,15 @@ function pills(i,badges){
  const today=isToday(i),o=i.type==="place"?openNow(i.hours):null;
  return `${badges&&today?`<span class="pill today">${esc(t("today"))}</span>`:""}${badges&&i.limited?`<span class="pill hot">${esc(t("limited"))}</span>`:""}${badges&&o!=null?`<span class="pill ${o?"open":""}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}<span class="pill">${ICON(CLOCK)}${esc(t("min",{n:i.mins}))} ${esc(t("m_"+S.mode))} · ${kmTxt(i)} km</span><span class="pill${i.price===0&&!i.unknownPrice?" free":""}">${esc(priceTxt(i))}</span><span class="pill">${esc(ageTxt(i))}</span>`;
 }
+const EV_ART=["#0e9aa7,#2563eb","#e0457b,#f59e0b","#7b4ddb,#e0457b","#059669,#0e9aa7","#d83a1f,#f59e0b","#2563eb,#7b4ddb"];
+const hashOf=x=>[...String(x)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7);
 function cover(i,small){
  const g=gOf(i.group),o=i.type==="place"?openNow(i.hours):null,st=i.date&&parseLocal(i.date);
  const running=st&&i.end&&parseLocal(i.end).toDateString()!==st.toDateString()&&st<=new Date();
  const tile=st&&!running?`<span class="dtile"><small>${esc(st.toLocaleDateString(locale(),{month:"short"}))}</small><b>${st.getDate()}</b></span>`:"";
- return `<div class="cover${i.photo?" hasph":""}" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${photoHtml(i)}${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
+ const ev=i.type==="event"&&st;
+ const art=ev?`<span class="evart" style="--a:${EV_ART[Math.abs(hashOf(i.town||i.source))%EV_ART.length]}"><span class="evday">${running?`<span class="evnow">${esc(t("onNow",{d:parseLocal(i.end).toLocaleDateString(locale(),{month:"short",day:"numeric"})}))}</span>`:`<small>${esc(st.toLocaleDateString(locale(),{weekday:"short"}))}</small><b>${st.getDate()}</b><small>${esc(st.toLocaleDateString(locale(),{month:"long"}))}</small>`}</span>${!small&&(i.venue||i.town)?`<span class="evwhere">${esc(String(i.venue||i.town).split(",")[0].slice(0,60))}</span>`:""}</span>`:"";
+ return `<div class="cover${i.photo?" hasph":""}${ev?" ev":""}" style="--c:${g.c}"><svg class="big" viewBox="0 0 24 24" aria-hidden="true">${g.ic}</svg>${art}${photoHtml(i)}${tile}<span class="badges">${isToday(i)?`<span class="badge today">${esc(t("today"))}</span>`:""}${i.limited?`<span class="badge hot">${esc(t("limited"))}</span>`:""}${o!=null&&!small?`<span class="badge ${o?"open":"shut"}">${esc(t(o?"openNow":"closedNow"))}</span>`:""}</span></div>`;
 }
 function links(i){
  return `${S.origin?`<a href="${esc(dirUrl(i))}" target="_blank" rel="noopener">${esc(t("directions"))}</a>`:`<a href="${esc(mapUrl(i))}" target="_blank" rel="noopener">${esc(t("map"))}</a>`}${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">${esc(t(i.type==="event"?"eventPage":"website"))}</a>`:""}`;
@@ -602,7 +621,7 @@ function drawMap(v,fit){
 }
 function select(id){S.sel=id;if($("main").classList.contains("mapOpen")&&innerWidth<700)$("mapFab").click();render();const el=document.querySelector(`[data-id="${CSS.escape(id)}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"})}
 function render(fit){
- $("c-saved").textContent=S.saved.length;
+ $("c-saved").textContent=S.saved.length;eventPhotos();
  compact();$("mapFab").hidden=!S.origin||S.view!=="ideas";
  if(!S.origin){$("c-ideas").textContent=0;$("rails").innerHTML="";$("cats").innerHTML="";$("list").innerHTML=`<div class="empty"><strong>${esc(t("welcome"))}</strong>${esc(t("welcomeHint"))}</div>`;$("spot").innerHTML="";$("moreRow").hidden=true;$("map").hidden=true;$("sitesBox").hidden=true;if(!busy){$("title").textContent=t("whereTo");$("meta").textContent=t("startHint")}return}
  const v=visible(),pick=(wxOn()&&pickOfDay(v.filter(i=>i.indoor)))||pickOfDay(v),rest=v.filter(i=>i!==pick),page=rest.slice(0,S.shown);

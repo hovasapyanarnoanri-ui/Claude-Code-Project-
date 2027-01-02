@@ -423,9 +423,29 @@ function safeImage(src, base) {
   const raw = imgOf(src).replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(+n))
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
   const u = raw ? abs(raw, base) : null;
-  if (!u || !/^https:\/\//i.test(u) || u.length > 600) return null;
+  if (!u || !/^https?:\/\//i.test(u) || u.length > 600) return null;
   if (/\.(svg|ico)(\?|#|$)|favicon|logo|sprite|placeholder|spacer|blank\.(gif|png)|1x1/i.test(u)) return null;
-  return u;
+  return u.replace(/^http:/i, "https:"); // phones load pictures over https only
+}
+// the main picture in the page itself, for pages that don't name one for link previews
+function bodyImage(html, url, attr) {
+  const main = html.match(/<(main|article)\b[\s\S]*?<\/\1>/i)?.[0] || html.replace(/<(header|nav|footer)\b[\s\S]*?<\/\1>/gi, "");
+  for (const [tag] of main.slice(0, 400000).matchAll(/<img\b[^>]*>/gi)) {
+    const w = +attr(tag, "width") || 0, h = +attr(tag, "height") || 0;
+    if ((w && w < 160) || (h && h < 100)) continue;
+    if (/logo|icon|avatar|badge|sprite|emoji|social|share|flag/i.test(attr(tag, "class") + " " + attr(tag, "alt") + " " + attr(tag, "id"))) continue;
+    let src = attr(tag, "data-src") || attr(tag, "src");
+    const set = attr(tag, "srcset") || attr(tag, "data-srcset");
+    if (set) {
+      const c = set.split(/,\s+/).map((x) => { const [u, d] = x.trim().split(/\s+/); return { u, w: parseInt(d) || 0 }; }).filter((x) => x.u);
+      const best = c.filter((x) => x.w >= 700 && x.w <= 1600).sort((a, b) => a.w - b.w)[0] || c.sort((a, b) => b.w - a.w)[0];
+      if (best) src = best.u;
+    }
+    if (!src || /^data:|\.gif(\?|$)/i.test(src)) continue;
+    const u = safeImage(src, url);
+    if (u) return u;
+  }
+  return null;
 }
 function pageImage(html, url) {
   const head = html.slice(0, 400000), pick = [];
@@ -440,7 +460,7 @@ function pageImage(html, url) {
     try { const walk = (o) => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(walk); if (o.image) pick.push(imgOf(o.image)); if (o["@graph"]) walk(o["@graph"]); }; walk(JSON.parse(m[1].trim())); } catch {}
   }
   for (const c of pick) { const u = safeImage(c, url); if (u) return u; }
-  return null;
+  return bodyImage(html, url, attr);
 }
 async function preview(pageUrl) {
   const u = new URL(pageUrl);
