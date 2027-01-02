@@ -66,14 +66,24 @@ async function nearbyTowns(lat, lon, radiusKm, limit) {
   let els = null;
   for (const url of OVERPASS) {
     try { els = (await getJSON(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeout: 30000 })).elements || []; break; }
-    catch (e) { console.error("towns: map server failed", hostOf(url), e.message); }
+    catch (e) { console.error("towns: map server failed", hostOf(url), e.message, e.cause?.code || e.cause?.message || ""); }
   }
-  if (!els) throw new Error("map servers busy"); // not remembered, so the next search tries again
+  // also ask the address service which town (and city) this spot is in, with their official websites
+  const own = [];
+  for (const zoom of [10, 13]) {
+    try {
+      const r = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=${zoom}&extratags=1&namedetails=0`, { timeout: 12000 });
+      const x = r.extratags || {}, name = r.name || r.address?.city || r.address?.town || r.address?.village || "";
+      if (name) own.push({ type: "own", lat: +r.lat || lat, lon: +r.lon || lon, tags: { name, website: x.website || x["contact:website"] || x.url || "", wikidata: x.wikidata || "" } });
+    } catch (e) { console.error("towns: address lookup failed", zoom, e.message); }
+  }
+  if (!els && !own.length) throw new Error("map servers busy"); // not remembered, so the next search tries again
+  els = [...own, ...(els || [])];
   const towns = [];
   for (const e of els) {
     const t = e.tags || {}, p = { lat: e.lat ?? e.center?.lat ?? lat, lon: e.lon ?? e.center?.lon ?? lon };
     const site = t.website || t["contact:website"] || t.url || "";
-    towns.push({ name: t.name, lat: p.lat, lon: p.lon, km: e.type === "relation" ? 0 : km({ lat, lon }, p), site, wikidata: t.wikidata || "" });
+    towns.push({ name: t.name, lat: p.lat, lon: p.lon, km: e.type === "relation" || e.type === "own" ? 0 : km({ lat, lon }, p), site, wikidata: t.wikidata || "" });
   }
   // fill missing websites from Wikidata (official website, P856)
   const need = towns.filter((t) => !t.site && t.wikidata).slice(0, 40);
