@@ -29,11 +29,18 @@ async function isPublicHost(host) {
 async function get(url, { timeout = 9000, max = 3e6, headers = {}, method = "GET", body } = {}) {
   const u = new URL(url);
   if (!/^https?:$/.test(u.protocol) || !(await isPublicHost(u.hostname))) throw new Error("blocked url");
-  const r = await fetch(u, { method, body, headers: { "User-Agent": UA, Accept: "*/*", ...headers }, redirect: "follow", signal: AbortSignal.timeout(timeout) });
+  let r, at = u;
+  for (let hop = 0; ; hop++) { // follow redirects one at a time so a page can't send us to a private address
+    r = await fetch(at, { method, body, headers: { "User-Agent": UA, Accept: "*/*", ...headers }, redirect: "manual", signal: AbortSignal.timeout(timeout) });
+    if (r.status < 300 || r.status > 399 || !r.headers.get("location")) break;
+    if (hop >= 4) throw new Error("too many redirects");
+    at = new URL(r.headers.get("location"), at);
+    if (!/^https?:$/.test(at.protocol) || !(await isPublicHost(at.hostname))) throw new Error("blocked url");
+  }
   if (!r.ok) throw new Error("HTTP " + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > max) throw new Error("too big");
-  return { text: buf.toString("utf8"), url: r.url || u.href, type: r.headers.get("content-type") || "" };
+  return { text: buf.toString("utf8"), url: at.href, type: r.headers.get("content-type") || "" };
 }
 const getJSON = async (url, o) => JSON.parse((await get(url, o)).text);
 
@@ -178,7 +185,9 @@ function parseRSS(xml, url) {
       if (m) { start = joinDT(m[1], tm?.[1]); end = m[2] ? joinDT(m[2], tm?.[2]) : tm?.[2] ? joinDT(m[1], tm[2]) : null; allDay = !tm; }
     }
     if (!title || !start) continue;
-    out.push(norm({ title, start, end, allDay, where: where || (desc.match(/Location:\s*([^\n]+)/i) || [])[1] || "", url: link ? abs(link, url) : url, desc, src: url }));
+    const rawHtml = (tagIn(it, "description") || tagIn(it, "content:encoded") || tagIn(it, "content")).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
+    const image = (it.match(/<(?:media:content|media:thumbnail)\b[^>]*\burl=["']([^"']+)/i) || it.match(/<enclosure\b(?=[^>]*type=["']image)[^>]*\burl=["']([^"']+)/i) || rawHtml.match(/<img\b[^>]*\bsrc=["']([^"']+)/i) || [])[1] || "";
+    out.push(norm({ title, start, end, allDay, where: where || (desc.match(/Location:\s*([^\n]+)/i) || [])[1] || "", url: link ? abs(link, url) : url, desc, image: image ? abs(image, url) : "", src: url }));
   }
   return out;
 }
@@ -228,7 +237,8 @@ function expandICS(ev, url) {
   if (!st.s) return [];
   let en = ev.DTEND ? icsDate(ev.DTEND.val, ev.DTEND.params).s : null;
   if (en && st.allDay) en = localISO(new Date(new Date(en).getTime() - 1000)); // DTEND is exclusive for all-day events
-  const base = { title: icsText(ev.SUMMARY.val), allDay: st.allDay, where: icsText(ev.LOCATION?.val), url: abs(icsText(ev.URL?.val || ""), url) || url, desc: icsText(ev.DESCRIPTION?.val), src: url };
+  const pic = ev.IMAGE?.val || (ev.ATTACH && (ev.ATTACH.params.some((p) => /FMTTYPE=image/i.test(p)) || /\.(jpe?g|png|webp)(\?|$)/i.test(ev.ATTACH.val)) ? ev.ATTACH.val : "");
+  const base = { title: icsText(ev.SUMMARY.val), allDay: st.allDay, where: icsText(ev.LOCATION?.val), url: abs(icsText(ev.URL?.val || ""), url) || url, desc: icsText(ev.DESCRIPTION?.val), image: pic ? abs(pic, url) : "", src: url };
   const geo = ev.GEO?.val?.split(/[;,]/).map(Number);
   if (geo?.length === 2 && geo.every(isFinite)) { base.lat = geo[0]; base.lon = geo[1]; }
   const one = (s, e) => norm({ ...base, start: s, end: e });
@@ -282,13 +292,44 @@ function parseJsonLd(html, url) {
           lat: +loc.geo?.latitude || undefined, lon: +loc.geo?.longitude || undefined,
           url: abs(String(o.url || ""), url) || url, desc: unxml(String(o.description || "")),
           free: o.isAccessibleForFree === true || o.isAccessibleForFree === "True" || price === 0 ? true : null,
-          price: isFinite(price) ? price : null, currency: offer.priceCurrency || null, ages: o.typicalAgeRange || "", src: url,
+          price: isFinite(price) ? price : null, currency: offer.priceCurrency || null, ages: o.typicalAgeRange || "", image: imgOf(o.image), src: url,
         }));
       }
     };
     walk(data);
   }
   return out;
+}
+
+// ---------- pictures: the main picture a page shows when its link is shared (og:image) ----------
+const imgOf = (x) => !x ? "" : Array.isArray(x) ? imgOf(x[0]) : typeof x === "object" ? String(x.url || x.contentUrl || x["@id"] || "") : String(x);
+function safeImage(src, base) {
+  const raw = imgOf(src).replace(/&amp;/g, "&").trim();
+  const u = raw ? abs(raw, base) : null;
+  if (!u || !/^https:\/\//i.test(u) || u.length > 600) return null;
+  if (/\.(svg|ico)(\?|#|$)|favicon|logo|sprite|placeholder|spacer|blank\.(gif|png)|1x1/i.test(u)) return null;
+  return u;
+}
+function pageImage(html, url) {
+  const head = html.slice(0, 400000), pick = [];
+  const attr = (tag, n) => { const m = tag.match(new RegExp(`\\b${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")); return m ? (m[1] ?? m[2] ?? m[3]) : ""; };
+  for (const [tag] of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const k = (attr(tag, "property") || attr(tag, "name") || attr(tag, "itemprop")).toLowerCase(), c = attr(tag, "content");
+    if (!c) continue;
+    if (k === "og:image:secure_url") pick.unshift(c);
+    else if (k === "og:image" || k === "og:image:url" || k === "twitter:image" || k === "twitter:image:src" || k === "image") pick.push(c);
+  }
+  for (const m of head.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { const walk = (o) => { if (!o || typeof o !== "object") return; if (Array.isArray(o)) return o.forEach(walk); if (o.image) pick.push(imgOf(o.image)); if (o["@graph"]) walk(o["@graph"]); }; walk(JSON.parse(m[1].trim())); } catch {}
+  }
+  for (const c of pick) { const u = safeImage(c, url); if (u) return u; }
+  return null;
+}
+async function preview(pageUrl) {
+  const u = new URL(pageUrl);
+  if (!/^https?:$/.test(u.protocol)) throw new Error("bad url");
+  const r = await get(u.href, { timeout: 7000, max: 2e6, headers: { Accept: "text/html,application/xhtml+xml" } });
+  return { image: /html/i.test(r.type) ? pageImage(r.text, r.url) : null };
 }
 
 // ---------- tidy up one event: ages, price, "limited time" ----------
@@ -311,7 +352,7 @@ function norm(e) {
   return {
     title: e.title.slice(0, 160), start: e.start, end: e.end || null, allDay: !!e.allDay, where: (e.where || "").slice(0, 160),
     lat: e.lat, lon: e.lon, url: e.url, desc: (e.desc || "").replace(/^(Event dates?|Event times?|Location):[^\n]*$/gim, "").replace(/\s+/g, " ").trim().slice(0, 280),
-    min, max, free, price: e.price ?? null, currency: e.currency || null, limited, source: hostOf(e.src),
+    min, max, free, price: e.price ?? null, currency: e.currency || null, limited, source: hostOf(e.src), image: safeImage(e.image, e.src) || null,
   };
 }
 
@@ -346,6 +387,14 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const ROOT = path.join(__dirname, "public");
 // simple per-visitor limit so a public copy can't be used to hammer town websites
 const hits = new Map();
+const previews = new Map(), previewHits = new Map();
+function tooManyPreviews(req) {
+  const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
+  const now = Date.now(), list = (previewHits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
+  list.push(now); previewHits.set(ip, list);
+  if (previewHits.size > 5000) previewHits.clear();
+  return list.length > 300;
+}
 function tooMany(req) {
   const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
   const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 10 * 60e3);
@@ -378,6 +427,16 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
       return res.end(stats.page());
     }
+    if (u.pathname === "/api/preview") {
+      const page = u.searchParams.get("url") || "";
+      if (!/^https?:\/\/[^\s]{3,500}$/i.test(page)) return send(400, '{"error":"url needed"}');
+      if (tooManyPreviews(req)) return send(429, '{"error":"slow down"}');
+      const c = previews.get(page);
+      let v = c && Date.now() - c.t < 7 * DAY ? c.v : null;
+      if (!v) { v = await preview(page).catch(() => ({ image: null })); if (previews.size > 5000) previews.clear(); previews.set(page, { t: Date.now(), v }); }
+      res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=86400" });
+      return res.end(JSON.stringify(v));
+    }
     if (u.pathname === "/api/city-events" && tooMany(req)) return send(429, '{"error":"Too many searches. Try again in a few minutes."}');
     if (u.pathname === "/api/city-events") return send(200, JSON.stringify(await cityEvents(u.searchParams)));
     if (req.method !== "GET" && req.method !== "HEAD") return send(405, "method not allowed", "text/plain");
@@ -401,4 +460,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 if (require.main === module) server.listen(PORT, () => console.log(`Out & About is running: open http://localhost:${PORT}`));
-module.exports = { server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents };
+module.exports = { server, parseICS, parseRSS, parseJsonLd, linksIn, norm, cityEvents, pageImage, preview };

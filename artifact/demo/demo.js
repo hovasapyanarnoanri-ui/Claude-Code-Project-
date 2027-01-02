@@ -46,6 +46,7 @@ window.fetch=(url,opt)=>{
  if(/overpass/.test(u))return new Promise(r=>setTimeout(()=>r(json({elements})),500));
  if(/api\/city-events/.test(u))return Promise.resolve(json(sites));
  if(/api\/config/.test(u))return Promise.resolve(json({}));
+ if(/api\/preview/.test(u))return Promise.resolve(json({image:null}));
  if(/api\/hit/.test(u))return Promise.resolve(new Response(null,{status:204}));
  return real(url,opt);
 };

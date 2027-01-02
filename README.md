@@ -67,6 +67,10 @@ The app wakes the Render server as soon as the page opens, shows places right aw
 
 ## Photos, weather and fixing the map
 
+- **Website pictures:** for places without a Commons photo, the app shows the main picture from the place's own
+  website (the picture used when its link is shared), credited to the website and linked to it. Town events show
+  the picture from the city's event page the same way. The server looks these up at `/api/preview` and remembers
+  them for 7 days; the phone remembers them too.
 - **Photos** come from Wikimedia Commons when a place on OpenStreetMap links to one (its `wikimedia_commons`, `image`
   or `wikidata` tag). Each photo shows its photographer and license, linked to the photo's page. Other places keep
   their colored picture.

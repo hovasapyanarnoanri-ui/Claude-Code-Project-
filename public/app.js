@@ -298,7 +298,25 @@ function commonsFile(tg){
 const PH_KEY="oa:photos";let PH=(()=>{try{return JSON.parse(localStorage.getItem(PH_KEY)||"{}")}catch{return {}}})();
 function phSave(){const ks=Object.keys(PH);if(ks.length>900)for(const k of ks.slice(0,ks.length-900))delete PH[k];try{localStorage.setItem(PH_KEY,JSON.stringify(PH))}catch{}}
 const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.textContent||"").replace(/\s+/g," ").trim().slice(0,70);
-function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&!i.photo){i.photo=f;n++}}return n}
+function applyPhotos(list){let n=0;for(const i of list){if(i.type!=="place")continue;if(!i.pic&&i.qid&&PH["q:"+i.qid])i.pic=PH["q:"+i.qid];const f=i.pic?PH["f:"+i.pic]:null;if(f&&(!i.photo||i.photo.w)){i.photo=f;n++}}return n} // Commons photos win over website pictures
+// the main picture on the place's (or event's) own website, the one shown when its link is shared
+const hostName=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch{return ""}};
+const webPhoto=(src,page)=>/^https:\/\/[^\s"'<>]+$/.test(src||"")?{s:src,a:hostName(page),l:"",p:page,w:1}:null;
+let pvBusy=false,pvOff=false,pvTimer,pvDraw;
+function schedulePreviews(){clearTimeout(pvTimer);pvTimer=setTimeout(loadPreviews,500)}
+async function loadPreviews(){
+ if(pvBusy||pvOff||!S.origin||!/^https?:$/.test(location.protocol))return;pvBusy=true;let found=0;
+ const drawSoon=()=>{found++;clearTimeout(pvDraw);pvDraw=setTimeout(render,700)};
+ try{
+  const v=visible(),want=v.slice(0,S.shown+12).filter(i=>!i.photo&&i.site&&!i.pv);
+  for(const i of want){const c=PH["w:"+i.site];if(c!==undefined){i.pv=1;const p=c&&webPhoto(c,i.site);if(p){i.photo=p;drawSoon()}}}
+  const todo=want.filter(i=>!i.pv).slice(0,36);let k=0;
+  const worker=async()=>{while(k<todo.length&&!pvOff){const i=todo[k++];i.pv=1;
+   try{const j=await getJSON(apiUrl("preview?url="+encodeURIComponent(i.site)));const p=webPhoto(j.image,i.site);PH["w:"+i.site]=p?p.s:"";if(p&&!i.photo){i.photo=p;drawSoon()}}
+   catch(x){if(x.status===404||x.status===405)pvOff=true;else if(x.status===429)break}}};
+  await Promise.all([worker(),worker(),worker(),worker()]);
+ }finally{pvBusy=false;if(found){phSave();try{store.set("items",S.items.slice(0,900))}catch{}}}
+}
 let phBusy=false;
 async function loadPhotos(){
  if(phBusy||!/^https?:$/.test(location.protocol))return;phBusy=true;
@@ -350,7 +368,7 @@ async function townEvents(o,radiusKm){
   return {id:"ev"+n+"_"+e.start,type:"event",name:String(e.title||""),kind:"town",town:String(e.town||""),group:"town",min:+e.min||0,max:+e.max||120,
    price:tier??2,unknownPrice:tier==null,priceTxt:e.free?"":e.price?`${e.currency||""} ${e.price}`.trim():"",indoor:false,stay:90,
    lat:exact?+e.lat:+e.townLat,lon:exact?+e.lon:+e.townLon,approx:!exact,site:safeUrl(e.url),venue:String(e.where||""),desc:String(e.desc||""),
-   date:e.start,end:e.end,allDay:!!e.allDay,limited:!!e.limited,source:String(e.source||"")};
+   date:e.start,end:e.end,allDay:!!e.allDay,limited:!!e.limited,source:String(e.source||""),photo:webPhoto(e.image,safeUrl(e.url)||"")};
  }).filter(i=>i.name&&isFinite(i.lat));
 }
 
@@ -538,6 +556,7 @@ function render(fit){
  $("sitesBox").hidden=!S.sites.length;
  $("sites").innerHTML=S.sites.map(s=>`<li>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.town||s.site)}</a>`:esc(s.town)}<span>${esc(s.found?t("nEvents",{n:s.found}):t("noCal"))}</span></li>`).join("");
  drawMap(pick?[pick,...page]:page,fit);
+ schedulePreviews();
 }
 // category row: one tap shows just that kind, like the icon rows in big travel apps
 function nightOK(){return S.age==="adult"||S.age==="senior"||(S.exact!==""&&+S.exact>=drinkAge())}
