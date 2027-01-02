@@ -51,6 +51,11 @@ Open the link on a phone:
 On the free plan the server sleeps after 15 minutes of no use, so the first visit after a break can take up to a
 minute. After that it's fast. Once installed, the app itself opens instantly from the phone's cache.
 
+## Where it's live
+
+- Render (app + server): https://out-and-about-ztrj.onrender.com (free plan; redeploys by itself when this branch changes)
+- GitHub Pages (instant, once Pages is turned on): https://hovasapyanarnoanri-ui.github.io/Claude-Code-Project-/
+
 ## Make it open instantly: GitHub Pages (free)
 
 Render's free server sleeps after 15 minutes and takes up to a minute to wake. The page itself doesn't need a server,
