@@ -254,6 +254,9 @@ async function overpass(q){
 // when every map server is busy: the bigger places (museums, parks, zoos, libraries...) from Wikidata, so the search still shows something
 const WD_KINDS={Q33506:"museum",Q207694:"museum",Q7075:"library",Q28564:"library",Q22698:"park",Q43501:"zoo",Q2281788:"aquarium",Q194195:"themepark",Q740326:"waterpark",
  Q24354:"theatre",Q153562:"theatre",Q1007870:"gallery",Q167346:"garden",Q148319:"planetarium",Q41253:"cinema",Q179049:"nature",Q40080:"beach",Q1060829:"music"};
+let WDC=null;
+function wdCached(o,rk){const k=o.lat.toFixed(3)+","+o.lon.toFixed(3)+","+Math.min(rk,15).toFixed(1)+S.lang;
+ if(!WDC||WDC.k!==k){const p=wdPlaces(o,rk);WDC={k,p};p.catch(()=>{if(WDC&&WDC.p===p)WDC=null})}return WDC.p}
 async function wdPlaces(o,rk){
  const q=`SELECT ?i ?iLabel ?loc ?k ?site ?img WHERE { SERVICE wikibase:around { ?i wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${o.lon} ${o.lat})"^^geo:wktLiteral. bd:serviceParam wikibase:radius "${Math.min(rk,15).toFixed(1)}". }
   VALUES ?k { ${Object.keys(WD_KINDS).map(k=>"wd:"+k).join(" ")} } ?i wdt:P31 ?k. FILTER NOT EXISTS { ?i wdt:P576 [] } FILTER NOT EXISTS { ?i wdt:P3999 [] } OPTIONAL { ?i wdt:P856 ?site } OPTIONAL { ?i wdt:P18 ?img }
@@ -285,13 +288,13 @@ async function getPlaces(o,rk){
    for(let n=3;n>=0;n--){try{localStorage.setItem(PC_KEY,JSON.stringify([{loc,lang:S.lang,R,t:Date.now(),items,towns},...rest].slice(0,n)));break}catch{}}
    return {items,towns}};
   const full=places(o,rk);full.catch(()=>{});
-  let wdP=null;const wdT=setTimeout(()=>{wdP=wdPlaces(o,rk).catch(()=>[])},6000); // ready in case the map servers are slow
+  let wdP=null;const wdT=setTimeout(()=>{wdP=wdCached(o,rk).catch(()=>[])},6000); // ready in case the map servers are slow
   // don't keep people waiting on a slow map server: after 18 s show the bigger places, and add the full list if it still comes
   const quick=await Promise.race([full.then(els=>({els}),x=>({x})),sleep(18000).then(()=>null)]);
   if(quick&&quick.els){clearTimeout(wdT);return save(quick.els)}
   const old=all.find(c=>c.loc===loc);
   if(quick&&old)return {items:old.items,towns:old.towns||[],stale:true};
-  clearTimeout(wdT);const wd=await (wdP||wdPlaces(o,rk).catch(()=>[]));
+  clearTimeout(wdT);const wd=await (wdP||wdCached(o,rk).catch(()=>[]));
   if(wd.length)return {items:wd,towns:[],fewer:true,later:quick?null:full.then(save)};
   if(old)return {items:old.items,towns:old.towns||[],stale:true};
   let els;try{els=await full}catch(x){throw x}
@@ -383,6 +386,59 @@ async function loadPreviews(){
   await Promise.all([worker(),worker(),worker(),worker()]);
  }finally{pvBusy=false;if(found){phSave();try{store.set("items",S.items.slice(0,900))}catch{}}}
 }
+// ---------------- finding a real photo for places the map has none for ----------------
+// 1) match the place to its Wikidata entry (same name, close by): its photo, and its website if the map has none
+// 2) else a Wikimedia Commons photo taken right there whose title names the place
+const nameKey=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\b(the|of|and|at|a)\b/g," ").replace(/\s+/g," ").trim();
+const GENERIC=/^(park|parque|parc|library|branch|public|regional|museum|theatre|theater|cinema|cinemas|garden|gardens|center|centre|community|city|county|recreation|playground|reserve|nature|area|memorial|the|de|la|el|le|del|des|san|santa|st|saint|north|south|east|west|old|new|hall|house|art|arts|square|plaza)$/;
+const tokens=s=>nameKey(s).split(" ").filter(w=>w.length>1);
+const keyTokens=s=>tokens(s).filter(w=>w.length>2&&!/^\d+$/.test(w)&&!GENERIC.test(w));
+const TYPEW={park:"park",parque:"park",parc:"park",library:"library",biblioteca:"library",bibliotheque:"library",museum:"museum",museo:"museum",musee:"museum",theatre:"theatre",theater:"theatre",playhouse:"theatre",cinema:"cinema",cinemas:"cinema",garden:"garden",gardens:"garden",zoo:"zoo",aquarium:"aquarium",gallery:"gallery",church:"church",school:"school",beach:"beach",playa:"beach"};
+const typesOf=s=>new Set(tokens(s).map(w=>TYPEW[w]).filter(Boolean));
+function sameName(a,b){
+ const A=nameKey(a),B=nameKey(b);if(!A||!B)return false;if(A===B)return true;
+ const ta=typesOf(a),tb=typesOf(b);if(ta.size&&![...ta].some(x=>tb.has(x)))return false; // a park must match a park
+ const ka=keyTokens(a),kb=new Set(keyTokens(b));if(!ka.length||!kb.size)return false;
+ const hit=ka.filter(w=>kb.has(w)).length;return hit>=Math.max(1,Math.ceil(ka.length*.7))&&hit>=Math.ceil(kb.size*.5);
+}
+let fpNo=0;
+async function findPhotos(o,rk,my){
+ if(!/^https?:$/.test(location.protocol))return;const run=++fpNo;
+ const need=()=>S.items.filter(i=>i.type==="place"&&!i.photo&&!i.pic&&!i.noPic);
+ const near=(i,w)=>km(i,w)<=(["park","nature","garden","beach","zoo","themepark"].includes(i.kind)?1.5:.5)&&sameName(i.name,w.name);
+ let changed=0;
+ // 1) Wikidata
+ try{
+  const todo=need().filter(i=>!i.qid&&!String(i.id).startsWith("wd"));
+  if(todo.length){
+   const wd=await wdCached(o,rk);
+   for(const i of todo){
+    const m=wd.find(w=>near(i,w));
+    if(!m)continue;i.qid=m.qid;if(m.pic)i.pic=m.pic;if(!i.site&&m.site)i.site=m.site;changed++;
+   }
+  }
+ }catch{}
+ if(run!==fpNo||my!==searchNo)return;
+ // 2) Commons photos taken at the spot: one wide lookup around the search spot, then a few close-up lookups for the nearest places
+ const fileOk=(i,t)=>/\.(jpe?g|png|webp)$/i.test(t)&&sameName(i.name,t.replace(/\.[a-z]+$/i,"").replace(/[_\-()]+/g," "));
+ const geo=async(lat,lon,r,n)=>{const j=await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&list=geosearch&gsnamespace=6&gslimit=${n}&gsradius=${r}&gscoord=${lat.toFixed(5)}|${lon.toFixed(5)}`);
+  return (j.query?.geosearch||[]).map(g=>({t:String(g.title||"").replace(/^File:/,""),lat:g.lat,lon:g.lon}))};
+ for(const i of need())if(PH["g:"+i.id]){i.pic=PH["g:"+i.id];changed++}
+ let left=need().filter(i=>keyTokens(i.name).length&&PH["g:"+i.id]===undefined).sort((a,b)=>(a.km||0)-(b.km||0));
+ const take=(i,f)=>{PH["g:"+i.id]=f;i.pic=f;changed++};
+ try{
+  const wide=await geo(o.lat,o.lon,Math.round(Math.min(rk,10)*1000),500);
+  for(const i of left){const r=["park","nature","garden","beach","zoo","themepark"].includes(i.kind)?.6:.25;
+   const f=wide.find(g=>km(i,g)<=r&&fileOk(i,g.t));if(f)take(i,f.t)}
+ }catch{}
+ left=left.filter(i=>!i.pic).slice(0,15);
+ for(const i of left){if(run!==fpNo)break;
+  try{const r=["park","nature","garden","beach","zoo","themepark"].includes(i.kind)?500:150;
+   const f=(await geo(i.lat,i.lon,r,50)).find(g=>fileOk(i,g.t));if(f)take(i,f.t);else PH["g:"+i.id]=""}
+  catch(x){if(x.status===429)break}}
+ if(run!==fpNo||my!==searchNo)return;
+ phSave();if(changed){try{store.set("items",S.items.slice(0,900))}catch{}render();loadPhotos()}
+}
 let phBusy=false;
 async function loadPhotos(){
  if(phBusy||!/^https?:$/.test(location.protocol))return;phBusy=true;
@@ -456,6 +512,7 @@ async function search(origin){
   let counted=false;
   const commit=items=>{if(!counted){hit("search",{country:o.cc||S.country});counted=true}S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}};
   if(pl||(ev0&&ev0.length))commit(merge(ev0));
+  if(pl)findPhotos(o,rk,my);
   if(failed)err(t("e_busy"),()=>search(o));else if(fewer)err(t("e_fewer"),()=>search(o),true);else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)},true);
   // events arriving later (the town's own site, then nearby towns, libraries, museums...) join the list as they come
   let evAll=ev0||[];
@@ -468,8 +525,11 @@ async function search(origin){
   };
   askSources();
   // the full map list, when a slow map server answers after the quick list was shown
-  if(later)later.then(r=>{if(my!==searchNo)return;const wd=pl;pl=[...r.items,...wd.filter(w=>!r.items.some(i=>i.qid&&i.qid===w.qid))];towns=r.towns;
-   $("errors").innerHTML="";commit(merge(evAll));render();loadPhotos();askSources()}).catch(()=>{});
+  if(later)later.then(r=>{if(my!==searchNo)return;const wd=pl;
+   const same=(i,w)=>(i.qid&&i.qid===w.qid)||(km(i,w)<=(["park","nature","garden","beach","zoo","themepark"].includes(i.kind)?1.5:.5)&&sameName(i.name,w.name));
+   const extra=wd.filter(w=>{const i=r.items.find(i=>same(i,w));if(!i)return true;i.qid||=w.qid;if(!i.pic&&!i.photo&&w.pic)i.pic=w.pic;if(!i.photo&&w.photo)i.photo=w.photo;if(!i.site&&w.site)i.site=w.site;return false});
+   pl=[...r.items,...extra];towns=r.towns;
+   $("errors").innerHTML="";commit(merge(evAll));render();loadPhotos();askSources();findPhotos(o,rk,my)}).catch(()=>{});
   wxP.then(()=>{if(my===searchNo&&S.wx)render()});
   S.shown=24;S.sel=null;S.plan=null;
  }finally{busy=false;$("go").disabled=false;$("loading").hidden=true;drawAll();render(true);
