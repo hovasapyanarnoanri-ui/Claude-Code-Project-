@@ -89,7 +89,7 @@ const HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const ICON=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 
 // ---------------- state ----------------
-const store={get(k,d){try{const v=localStorage.getItem("oa:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("oa:"+k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=localStorage.getItem("oa:"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{if(k==="items")v=v.map(i=>i&&i.photo&&i.photo.goo?{...i,photo:null,gTried:0}:i);localStorage.setItem("oa:"+k,JSON.stringify(v))}catch{}}};
 const guessCountry=()=>{const r=(navigator.languages||[navigator.language||""]).map(l=>l.split("-")[1]).find(Boolean);const c=(r||"").toLowerCase();return COUNTRIES.some(x=>x[0]===c)?c:"us"};
 const guessLang=()=>{const n=(navigator.language||"en").toLowerCase().split("-")[0];return LANGS.some(l=>l[0]===n)?n:"en"};
 const S={zip:store.get("zip",""),country:store.get("country",guessCountry()),mode:store.get("mode","drive"),minutes:store.get("minutes",30),
@@ -445,8 +445,23 @@ async function findPhotos(o,rk,my){
 // ---------------- last resort: a street-level photo of the spot (Mapillary, Panoramax, KartaView) ----------------
 let stBusy=false,stOff=true; // street-level photos switched off: they showed the street more than the place
 const BIG_AREA=["park","nature","garden","beach","zoo","themepark","viewpoint","picnic","playground","dogpark","market"];
+// ---------------- Google Maps photo, asked for only when a card that still shows the map comes on screen ----------------
+let gOff=sessionStorage.getItem("oa:gOff")==="1",gBusy=0;const gQ=[];
+const gObs="IntersectionObserver" in window?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){gObs.unobserve(e.target);const i=S.items.find(x=>String(x.id)===e.target.dataset.id);if(i&&!i.gTried){i.gTried=1;gQ.push(i);gNext()}}},{rootMargin:"120px"}):null;
+function gWatch(){if(gOff||!gObs||!S.origin||!/^https?:$/.test(location.protocol))return;
+ for(const c of document.querySelectorAll("#list .card")){const i=S.items.find(x=>String(x.id)===c.dataset.id);
+  if(i&&i.type==="place"&&!i.photo&&i.mapc&&!i.gTried&&PH["g2:"+i.id]===undefined)gObs.observe(c)}}
+async function gNext(){
+ while(gQ.length&&gBusy<2&&!gOff){const i=gQ.shift();gBusy++;
+  try{const j=await getJSON(apiUrl(`google-photo?name=${encodeURIComponent(i.name)}&lat=${(+i.lat).toFixed(5)}&lon=${(+i.lon).toFixed(5)}`));
+   if(j.off||j.limit){gOff=true;if(j.limit)sessionStorage.setItem("oa:gOff","1")} // switched off, or today's photos used up: the map stays
+   else if(/^https:\/\/[^\s"'<>]+$/.test(j.image||"")){if(!i.photo){i.photo={s:j.image,a:String(j.credit||"Google Maps").slice(0,70),p:/^https:\/\//.test(j.page||"")?j.page:"",goo:1};clearTimeout(pvDraw);pvDraw=setTimeout(render,300)}}
+   else if(!j.error)PH["g2:"+i.id]=0,phSave(); // Google has no photo of it: don't ask again
+  }catch(x){if(x.status===404||x.status===405)gOff=true}
+  finally{gBusy--}}
+}
 async function loadStreet(){
- if(stOff&&S.origin){let n=0;for(const i of visible().slice(0,S.shown+12))if(i.type==="place"&&!i.photo&&!i.mapc&&(!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0)){i.mapc=1;n++}if(n){clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}}
+ if(stOff&&S.origin){let n=0;for(const i of visible().slice(0,S.shown+12))if(i.type==="place"&&!i.photo&&!i.mapc&&(!i.site||i.pv)&&(!i.pic||PH["f:"+i.pic]===0)){i.mapc=1;n++}if(n){clearTimeout(pvDraw);pvDraw=setTimeout(render,400)}setTimeout(gWatch,n?700:0)}
  if(stBusy||stOff||!S.origin||!/^https?:$/.test(location.protocol))return;stBusy=true;let found=0;
  try{
   const v=visible().slice(0,S.shown+12);
@@ -747,7 +762,7 @@ function render(fit){
  $("sitesBox").hidden=!S.sites.length;
  $("sites").innerHTML=S.sites.map(s=>`<li>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener">${esc(s.town||s.site)}</a>`:esc(s.town)}<span>${esc(s.found?t("nEvents",{n:s.found}):t("noCal"))}</span></li>`).join("");
  drawMap(pick?[pick,...page]:page,fit);
- schedulePreviews();
+ schedulePreviews();setTimeout(gWatch,50);
 }
 // category row: one tap shows just that kind, like the icon rows in big travel apps
 function nightOK(){return S.age==="adult"||S.age==="senior"||(S.exact!==""&&+S.exact>=drinkAge())}
