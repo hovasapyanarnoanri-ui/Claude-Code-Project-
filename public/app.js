@@ -256,7 +256,7 @@ const WD_KINDS={Q33506:"museum",Q207694:"museum",Q7075:"library",Q28564:"library
  Q24354:"theatre",Q153562:"theatre",Q1007870:"gallery",Q167346:"garden",Q148319:"planetarium",Q41253:"cinema",Q179049:"nature",Q40080:"beach",Q1060829:"music"};
 async function wdPlaces(o,rk){
  const q=`SELECT ?i ?iLabel ?loc ?k ?site ?img WHERE { SERVICE wikibase:around { ?i wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${o.lon} ${o.lat})"^^geo:wktLiteral. bd:serviceParam wikibase:radius "${Math.min(rk,15).toFixed(1)}". }
-  VALUES ?k { ${Object.keys(WD_KINDS).map(k=>"wd:"+k).join(" ")} } ?i wdt:P31 ?k. FILTER NOT EXISTS { ?i wdt:P576 [] } OPTIONAL { ?i wdt:P856 ?site } OPTIONAL { ?i wdt:P18 ?img }
+  VALUES ?k { ${Object.keys(WD_KINDS).map(k=>"wd:"+k).join(" ")} } ?i wdt:P31 ?k. FILTER NOT EXISTS { ?i wdt:P576 [] } FILTER NOT EXISTS { ?i wdt:P3999 [] } OPTIONAL { ?i wdt:P856 ?site } OPTIONAL { ?i wdt:P18 ?img }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "${S.lang},en". } } LIMIT 600`;
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),45000);
  try{
@@ -264,7 +264,7 @@ async function wdPlaces(o,rk){
   const out=[],seen=new Set();
   for(const b of j.results.bindings){
    const qid=b.i.value.split("/").pop(),name=b.iLabel?.value||"",m=b.loc.value.match(/Point\(([-\d.eE]+) ([-\d.eE]+)\)/);
-   if(seen.has(qid)||!m||!name||name===qid)continue;seen.add(qid);
+   if(seen.has(qid)||!m||!name||name===qid||/^(former|old|closed|ehemalig|ancien|antiguo|antigo|ex)\b/i.test(name))continue;seen.add(qid);
    const k=KINDS.find(x=>x.id===WD_KINDS[b.k.value.split("/").pop()]);if(!k)continue;
    let pic="";try{pic=b.img?decodeURIComponent(b.img.value.split("/").pop()).replace(/_/g," "):""}catch{}
    out.push({id:"wd"+qid,type:"place",pic,qid,name,kind:k.id,group:k.group,min:minAge(k),max:k.max,price:k.price,typical:true,indoor:k.indoor,stay:k.stay,
