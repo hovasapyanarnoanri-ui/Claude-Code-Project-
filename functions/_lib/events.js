@@ -475,6 +475,54 @@ function norm(e) {
 }
 
 // ---------- the API ----------
+// ---------- a place's photo from Google Maps (Places API), for places with no photo of their own ----------
+// Needs GOOGLE_PLACES_KEY. A daily limit (GOOGLE_PHOTOS_PER_DAY, 30 by default) keeps it inside Google's free
+// monthly allowance. Google's rules: place IDs may be kept, photos and photo names may not, and each photo
+// shows who took it and that it comes from Google Maps.
+const gPlaceIds = new Map(); // "name|lat|lon" -> place id, or "" when Google knows no such place nearby
+const gDay = { day: "", used: 0, looks: 0, byIp: new Map() }; // looks: place lookups (5,000 free a month), used: photos (1,000 free a month)
+function gAllowance(ip, perDay) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (gDay.day !== today) { gDay.day = today; gDay.used = 0; gDay.looks = 0; gDay.byIp.clear(); }
+  const perVisitor = Math.max(1, Math.ceil(perDay / 3)); // so one visitor can't use up the whole day
+  return gDay.used < perDay && gDay.looks < perDay * 5 && (gDay.byIp.get(ip) || 0) < perVisitor;
+}
+async function googlePhoto(name, lat, lon, key, ip, perDay = 30) {
+  const g = (url, init = {}) => fetch(url, { ...init, headers: { "X-Goog-Api-Key": key, ...(init.headers || {}) }, signal: AbortSignal.timeout(9000) });
+  const ck = `${String(name).toLowerCase().trim()}|${lat.toFixed(4)}|${lon.toFixed(4)}`;
+  let id = gPlaceIds.get(ck), photos;
+  if (id === "") return { image: null };
+  if (!gAllowance(ip, perDay)) return { image: null, limit: true };
+  gDay.looks++;
+  if (id === undefined) {
+    const r = await g("https://places.googleapis.com/v1/places:searchText", { method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "places.id,places.displayName,places.location,places.photos" },
+      body: JSON.stringify({ textQuery: String(name).slice(0, 120), maxResultCount: 3, locationBias: { circle: { center: { latitude: lat, longitude: lon }, radius: 400 } } }) });
+    if (!r.ok) throw Object.assign(new Error("google " + r.status), { status: r.status });
+    const j = await r.json();
+    // the right place: close to where the map puts it
+    const hit = (j.places || []).find((p) => p.location && km({ lat, lon }, { lat: p.location.latitude, lon: p.location.longitude }) <= 0.6);
+    id = hit ? hit.id : ""; photos = hit ? hit.photos : null;
+    if (gPlaceIds.size > 20000) gPlaceIds.clear();
+    gPlaceIds.set(ck, id);
+    if (!id) return { image: null };
+  } else {
+    const r = await g(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`, { headers: { "X-Goog-FieldMask": "photos" } });
+    if (!r.ok) throw Object.assign(new Error("google " + r.status), { status: r.status });
+    photos = (await r.json()).photos;
+  }
+  const ph = (photos || [])[0];
+  if (!ph || !ph.name) return { image: null };
+  const m = await g(`https://places.googleapis.com/v1/${ph.name}/media?maxWidthPx=800&skipHttpRedirect=true`);
+  if (!m.ok) throw Object.assign(new Error("google " + m.status), { status: m.status });
+  gDay.used++; gDay.byIp.set(ip, (gDay.byIp.get(ip) || 0) + 1);
+  const uri = (await m.json()).photoUri || "";
+  if (!/^https:\/\/[^\s"'<>]+$/.test(uri)) return { image: null };
+  const who = (ph.authorAttributions || [])[0] || {};
+  return { image: uri, credit: (who.displayName ? String(who.displayName).slice(0, 50) + " · " : "") + "Google Maps",
+    page: /^https:\/\//.test(who.uri || "") ? who.uri : `https://www.google.com/maps/place/?q=place_id:${id}`, google: true };
+}
+
 // ---------- a street-level photo of a spot, for places with no photo anywhere else ----------
 // Free, openly licensed street photos: Mapillary (needs a free key), Panoramax and KartaView (no key).
 // The photo chosen is one taken close by with the camera facing the spot.

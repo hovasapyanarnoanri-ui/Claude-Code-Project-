@@ -504,19 +504,18 @@ function norm(e) {
 // shows who took it and that it comes from Google Maps.
 const gPlaceIds = new Map(); // "name|lat|lon" -> place id, or "" when Google knows no such place nearby
 const gDay = { day: "", used: 0, looks: 0, byIp: new Map() }; // looks: place lookups (5,000 free a month), used: photos (1,000 free a month)
-function gAllowance(ip) {
+function gAllowance(ip, perDay) {
   const today = new Date().toISOString().slice(0, 10);
   if (gDay.day !== today) { gDay.day = today; gDay.used = 0; gDay.looks = 0; gDay.byIp.clear(); }
-  const perDay = Math.max(0, parseInt(process.env.GOOGLE_PHOTOS_PER_DAY || "30", 10) || 0);
   const perVisitor = Math.max(1, Math.ceil(perDay / 3)); // so one visitor can't use up the whole day
   return gDay.used < perDay && gDay.looks < perDay * 5 && (gDay.byIp.get(ip) || 0) < perVisitor;
 }
-async function googlePhoto(name, lat, lon, key, ip) {
+async function googlePhoto(name, lat, lon, key, ip, perDay = 30) {
   const g = (url, init = {}) => fetch(url, { ...init, headers: { "X-Goog-Api-Key": key, ...(init.headers || {}) }, signal: AbortSignal.timeout(9000) });
   const ck = `${String(name).toLowerCase().trim()}|${lat.toFixed(4)}|${lon.toFixed(4)}`;
   let id = gPlaceIds.get(ck), photos;
   if (id === "") return { image: null };
-  if (!gAllowance(ip)) return { image: null, limit: true };
+  if (!gAllowance(ip, perDay)) return { image: null, limit: true };
   gDay.looks++;
   if (id === undefined) {
     const r = await g("https://places.googleapis.com/v1/places:searchText", { method: "POST",
@@ -696,7 +695,7 @@ const server = http.createServer(async (req, res) => {
       if (tooManyPreviews(req)) return send(429, '{"error":"slow down"}');
       const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
       let v;
-      try { v = await googlePhoto(name, lat, lon, key, ip); } catch (e) { v = { image: null, error: true }; }
+      try { v = await googlePhoto(name, lat, lon, key, ip, Math.max(0, parseInt(process.env.GOOGLE_PHOTOS_PER_DAY || "30", 10) || 0)); } catch (e) { v = { image: null, error: true }; }
       res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
       return res.end(JSON.stringify(v));
     }
