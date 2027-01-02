@@ -441,7 +441,7 @@ async function search(origin){
   let counted=false;
   const commit=items=>{if(!counted){hit("search",{country:o.cc||S.country});counted=true}S.origin=o;S.items=items;store.set("origin",o);try{store.set("items",items.slice(0,900))}catch{}};
   if(pl||(ev0&&ev0.length))commit(merge(ev0));
-  if(failed)err(t("e_busy"),()=>search(o));else if(fewer)err(t("e_fewer"),()=>search(o));else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)});
+  if(failed)err(t("e_busy"),()=>search(o));else if(fewer)err(t("e_fewer"),()=>search(o),true);else if(stale)err(t("savedCopy"),()=>{localStorage.removeItem(PC_KEY);search(o)},true);
   // events arriving later (the town's own site, then nearby towns, libraries, museums...) join the list as they come
   let evAll=ev0||[];
   const more=ev=>{if(my!==searchNo||!ev.length)return;evAll=[...evAll,...ev];commit(merge(evAll));render();loadPhotos()};
@@ -485,7 +485,12 @@ $("locate").addEventListener("click",()=>{
  },()=>{$("loading").hidden=true;err(t("e_loc"))},{timeout:15000,maximumAge:300000});
 });
 ["mode","minutes"].forEach(id=>$(id).addEventListener("change",()=>{S.mode=$("mode").value;S.minutes=+$("minutes").value;store.set("mode",S.mode);store.set("minutes",S.minutes);if(S.origin&&!busy)search(S.origin)}));
-function err(m,retry){$("errors").innerHTML=`<div class="err">${esc(m)}${retry?` <button type="button" class="link" id="retry">${esc(t("tryAgain"))}</button>`:""}</div>`;if(retry)$("retry").onclick=()=>{if(!busy)retry()}}
+function err(m,retry,soft){
+ const icon=soft?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>':"";
+ const btn=retry?` <button type="button" class="link" id="retry">${esc(t("tryAgain"))}</button>`:"";
+ $("errors").innerHTML=`<div class="${soft?"note":"err"}" role="${soft?"status":"alert"}">${icon}<span>${esc(m)}${btn}</span></div>`;
+ if(retry)$("retry").onclick=()=>{if(!busy)retry()};
+}
 
 // ---------------- filtering ----------------
 function ageRange(){if(S.exact!==""&&!isNaN(+S.exact)){const a=+S.exact;return [a,a]}return AGES.find(a=>a.id===S.age).r}
